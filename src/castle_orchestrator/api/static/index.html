@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Castle Concurrent Agent Orchestrator</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #18202f;
+    --panel-3: #1e2738;
+    --border: #263145;
+    --text: #e6edf3;
+    --muted: #8b9bb4;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --cyan: #39d353;
+    --teal: #2dd4bf;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 13px;
+  }
+  .app {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px; flex-wrap: wrap;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    gap: 8px 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 14px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill.live { color: var(--green); border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.1); }
+  .pill.mock { color: var(--amber); border-color: rgba(210,153,34,.4); background: rgba(210,153,34,.1); }
+  .pill.err { color: var(--red); border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.1); }
+  .pill.speedup { color: var(--teal); border-color: rgba(45,212,191,.4); background: rgba(45,212,191,.1); }
+  .header-metrics { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .room-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 14px; background: #0e131d; border-bottom: 1px solid var(--border);
+    gap: 8px 12px; flex-wrap: wrap;
+  }
+  .room-tabs { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+  .room-tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer;
+  }
+  .room-tab:hover { background: var(--panel-2); color: var(--text); }
+  .room-tab.active {
+    background: var(--panel-2); color: var(--text);
+    border-color: var(--accent);
+  }
+  .room-tab .badge {
+    font-size: 10px; padding: 1px 5px; border-radius: 999px;
+    background: var(--panel-3); color: var(--accent);
+  }
+  .room-add {
+    background: transparent; color: var(--accent); border: 1px dashed var(--border);
+    border-radius: 6px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+  }
+  .room-add:hover { border-color: var(--accent); background: rgba(88,166,255,.08); }
+  .traffic-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .main {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    min-height: 0;
+  }
+  .pane {
+    display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--border);
+  }
+  .pane:last-child { border-right: none; }
+  .pane-header {
+    padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-weight: 600; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+  }
+  .pane-header-right { display: flex; align-items: center; gap: 8px; }
+  .nowrap { white-space: nowrap; }
+  .scenarios {
+    padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .btn {
+    background: var(--panel-3); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--accent); background: #233046; }
+  .btn.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  .btn.primary:hover { background: #388bfd; }
+  .btn.danger { background: rgba(248,81,73,.14); border-color: rgba(248,81,73,.45); color: #ff8e88; }
+  .btn.danger:hover { background: rgba(248,81,73,.25); }
+  .btn.warn { background: rgba(210,153,34,.14); border-color: rgba(210,153,34,.45); color: #f2cc60; }
+  .btn.warn:hover { background: rgba(210,153,34,.25); }
+  .btn.sm { padding: 2px 7px; font-size: 11px; border-radius: 4px; }
+  .chat-feed {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px;
+    background: #090b10;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .msg-row {
+    display: flex; flex-direction: column; max-width: 100%;
+  }
+  .msg-row.user { align-items: flex-end; }
+  .msg-row.bot { align-items: flex-start; }
+  .msg-row.sys { align-items: center; }
+  .msg-caption {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: #8e8e93; margin: 0 8px 4px 8px;
+  }
+  .msg-avatar {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%;
+    font-size: 10px; font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .msg {
+    max-width: 88%; padding: 9px 14px; border-radius: 18px;
+    line-height: 1.45; position: relative; word-break: break-word;
+  }
+  .msg.user {
+    background: #0a84ff; color: #ffffff; border: none;
+    border-radius: 18px 18px 4px 18px; margin-right: 7px;
+    max-width: 80%; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+  .msg.user::before {
+    content: ""; position: absolute; z-index: 0; bottom: 0; right: -7px;
+    height: 16px; width: 14px; background: #0a84ff;
+    border-bottom-left-radius: 14px;
+  }
+  .msg.user::after {
+    content: ""; position: absolute; z-index: 0; bottom: 0; right: -10px;
+    height: 16px; width: 10px; background: #090b10;
+    border-bottom-left-radius: 10px;
+  }
+  .msg.user > * { position: relative; z-index: 1; }
+  .msg.bot {
+    background: #222630; color: #f5f5f7; border: none;
+    border-radius: 18px 18px 18px 4px; margin-left: 7px;
+    max-width: 88%; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+  .msg.bot::before {
+    content: ""; position: absolute; z-index: 0; bottom: 0; left: -7px;
+    height: 16px; width: 14px; background: #222630;
+    border-bottom-right-radius: 14px;
+  }
+  .msg.bot::after {
+    content: ""; position: absolute; z-index: 0; bottom: 0; left: -10px;
+    height: 16px; width: 10px; background: #090b10;
+    border-bottom-right-radius: 10px;
+  }
+  .msg.bot > * { position: relative; z-index: 1; }
+  .msg.sys {
+    background: transparent; border: none; color: #8e8e93;
+    font-size: 11px; padding: 2px 8px; text-align: center;
+  }
+  .msg-reply-tag {
+    display: inline-block; font-size: 10px; padding: 0 6px; border-radius: 999px;
+    background: rgba(255,255,255,.16); color: #eef6ff; font-weight: 600;
+  }
+  .bot-pill {
+    display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+    font-size: 10px; font-weight: 600; background: #161922; color: #98a2b3;
+    border: 1px solid #303646;
+  }
+  .reply-chip {
+    background: transparent; color: #58a6ff; border: 1px solid rgba(88,166,255,.35);
+    border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 600; cursor: pointer;
+  }
+  .reply-chip:hover { background: rgba(88,166,255,.15); }
+  .reply-quote {
+    display: inline-flex; align-items: center; gap: 5px;
+    max-width: 82%; margin: 0 8px 4px 8px; padding: 4px 10px;
+    border: none; border-left: 2px solid #0a84ff; border-radius: 10px;
+    background: rgba(255,255,255,.06); color: #b0b8c8;
+    font-size: 11px; text-align: left; cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    transition: background .15s ease, color .15s ease;
+  }
+  .reply-quote.user-reply { border-left-color: #30d158; }
+  .reply-quote:hover { background: rgba(10,132,255,.18); color: #ffffff; }
+  .msg { transition: box-shadow .18s ease, transform .18s ease; }
+  .msg.linked-highlight {
+    box-shadow: 0 0 0 2px #58a6ff, 0 0 16px rgba(10,132,255,.65);
+  }
+  @keyframes msgPulse {
+    0% { box-shadow: 0 0 0 3px #64b5ff, 0 0 22px rgba(10,132,255,.85); transform: scale(1.015); }
+    100% { box-shadow: 0 0 0 0 rgba(10,132,255,0), 0 1px 2px rgba(0,0,0,.35); transform: scale(1); }
+  }
+  .msg.jump-pulse { animation: msgPulse 1.4s ease-out; }
+  .msg-body { white-space: pre-wrap; }
+  .msg-md p { margin: 0 0 6px 0; }
+  .msg-md p:last-child { margin-bottom: 0; }
+  .msg-md h4 { margin: 6px 0 4px 0; font-size: 12px; color: #ffffff; }
+  .md-list { margin: 4px 0 6px 16px; padding: 0; }
+  .md-list li { margin: 2px 0; }
+  .md-code {
+    background: rgba(0,0,0,.35); padding: 1px 5px; border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  }
+  .md-table-wrap { overflow-x: auto; margin: 6px 0; border-radius: 8px; border: 1px solid #333a4a; }
+  .md-table { width: 100%; border-collapse: collapse; font-size: 11px; background: #181c24; }
+  .md-table th, .md-table td { padding: 5px 8px; text-align: left; border-bottom: 1px solid #2a3140; }
+  .md-table th { background: #1e232e; font-weight: 600; color: #cbd5e1; }
+  .md-table tr:last-child td { border-bottom: none; }
+  .composer-wrap {
+    background: #0d1017; border-top: 1px solid var(--border);
+    padding: 8px 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .reply-banner {
+    display: none; align-items: center; justify-content: space-between;
+    padding: 4px 10px; border-radius: 12px;
+    background: rgba(10,132,255,.14); border: 1px solid rgba(10,132,255,.4);
+    font-size: 11px; color: #64b5ff;
+  }
+  .reply-banner.active { display: flex; }
+  .composer {
+    display: flex; gap: 8px; align-items: center;
+  }
+  select, input[type="text"] {
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 9px; font-size: 12px;
+  }
+  .composer select {
+    border-radius: 999px; background: #1a1e29; border-color: #2e3444; padding: 6px 10px;
+  }
+  .mention-pill {
+    border-radius: 999px; background: #1a1e29; color: var(--muted);
+    border: 1px solid #2e3444; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s, color .15s;
+  }
+  .mention-pill:hover { border-color: var(--accent); color: var(--text); }
+  .mention-pill.active {
+    background: rgba(88,166,255,.16); color: var(--accent);
+    border-color: rgba(88,166,255,.55); box-shadow: 0 0 0 1px rgba(88,166,255,.18);
+  }
+  .composer input[type="text"] {
+    flex: 1; border-radius: 999px; background: #161922; border-color: #2e3444; padding: 8px 14px;
+  }
+  .send-circle {
+    width: 32px; height: 32px; border-radius: 50%; border: none;
+    background: #0a84ff; color: #ffffff; font-size: 16px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; transition: background .15s, transform .1s;
+  }
+  .send-circle:hover { background: #3399ff; }
+  .send-circle:active { transform: scale(0.95); }
+  select.compact { padding: 3px 7px; font-size: 11px; }
+  input[type="text"]:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  /* Right pane layout */
+  .telemetry-body {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column;
+  }
+  .section {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px;
+  }
+
+  /* Concurrency Swimlanes (Gantt) */
+  .gantt {
+    display: flex; flex-direction: column; gap: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px;
+  }
+  .gantt-empty { color: var(--muted); font-size: 11px; text-align: center; padding: 10px 0; }
+  .gantt-row {
+    display: grid; grid-template-columns: 118px 1fr 56px;
+    align-items: center; gap: 8px; font-size: 11px;
+  }
+  .gantt-label {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text); font-weight: 500;
+  }
+  .gantt-track {
+    position: relative; height: 14px; background: var(--panel);
+    border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,.04);
+  }
+  .gantt-bar {
+    position: absolute; top: 1px; bottom: 1px; border-radius: 2px;
+    min-width: 5px; transition: width .08s linear;
+  }
+  .gantt-bar.RUNNING { background: linear-gradient(90deg, #1f6feb, #58a6ff); }
+  .gantt-bar.QUEUED { background: #485469; }
+  .gantt-bar.AMENDING { background: var(--amber); }
+  .gantt-bar.DRAFTING { background: var(--purple); }
+  .gantt-bar.COMPLETED { background: var(--green); }
+  .gantt-bar.CANCELLED, .gantt-bar.FAILED { background: var(--red); }
+  .gantt-dur { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Worker cards */
+  .workers-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+  }
+  .worker-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 7px; padding: 9px 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .worker-card.active { border-color: rgba(88,166,255,.45); }
+  .wc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .wc-owner { font-weight: 600; font-size: 12px; }
+  .status-badge {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .st-RUNNING, .st-DRAFTING { background: rgba(88,166,255,.16); color: var(--accent); }
+  .st-QUEUED { background: rgba(139,155,180,.16); color: var(--muted); }
+  .st-AMENDING { background: rgba(210,153,34,.18); color: var(--amber); }
+  .st-COMPLETED { background: rgba(63,185,80,.16); color: var(--green); }
+  .st-CANCELLED, .st-FAILED { background: rgba(248,81,73,.16); color: var(--red); }
+  .wc-meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; color: var(--muted); }
+  .ticker-tag {
+    background: var(--panel-3); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 0 5px; font-size: 10px; font-weight: 600;
+  }
+  .wc-topic { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+
+  /* Event stream */
+  .events-list {
+    display: flex; flex-direction: column; gap: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+  }
+  .evt-row {
+    display: grid; grid-template-columns: 44px 168px 1fr;
+    gap: 8px; padding: 3px 6px; border-radius: 4px;
+    background: var(--panel); border-left: 3px solid var(--border);
+    align-items: baseline;
+  }
+  .evt-row.good { border-left-color: var(--green); }
+  .evt-row.warn { border-left-color: var(--amber); }
+  .evt-row.bad { border-left-color: var(--red); }
+  .evt-row.info { border-left-color: var(--accent); }
+  .evt-row.gate { border-left-color: #6e7681; }
+  .evt-seq { color: var(--muted); }
+  .evt-type { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .evt-detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Analytics Dashboard */
+  .btn.active-toggle { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  .analytics-view {
+    display: none; flex-direction: column; gap: 14px;
+    padding: 16px 18px; min-height: 0; overflow-y: auto;
+    background: var(--bg);
+  }
+  .analytics-view.active { display: flex; }
+  .analytics-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px;
+  }
+  .analytics-toolbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .analytics-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .kpi-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi-value { font-size: 24px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .kpi-value.green { color: var(--green); }
+  .kpi-value.teal { color: var(--teal); }
+  .kpi-value.blue { color: var(--accent); }
+  .kpi-value.purple { color: var(--purple); }
+  .kpi-sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .panel-box {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .panel-box-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .panel-box-title { font-size: 12px; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: .04em; }
+  .swarm-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .swarm-tiles {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .swarm-tile {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .swarm-tile-val { font-size: 18px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .swarm-tile-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .analytics-panels {
+    display: grid; grid-template-columns: 1.35fr 1fr;
+    gap: 12px; align-items: start;
+  }
+  .data-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .data-table th {
+    text-align: left; font-size: 10px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em;
+    padding: 6px 8px; border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 7px 8px; border-bottom: 1px solid rgba(38,49,69,.6);
+    vertical-align: middle;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .warm-badge {
+    display: inline-block; padding: 1px 5px; border-radius: 4px;
+    font-size: 10px; font-weight: 700;
+    background: rgba(63,185,80,.16); color: var(--green); border: 1px solid rgba(63,185,80,.35);
+  }
+  @media (max-width: 1050px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .swarm-tiles { grid-template-columns: repeat(3, 1fr); }
+    .analytics-panels { grid-template-columns: 1fr; }
+    .funnel-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .kpi-value { font-size: 20px; }
+  .funnel-bar {
+    display: flex; width: 100%; height: 10px; border-radius: 999px;
+    overflow: hidden; background: var(--bg); border: 1px solid var(--border);
+  }
+  .funnel-seg { height: 100%; min-width: 2px; transition: width .2s ease; }
+  .funnel-seg.gate { background: #485469; }
+  .funnel-seg.debounce { background: #6e7681; }
+  .funnel-seg.banter { background: var(--amber); }
+  .funnel-seg.direct { background: var(--teal); }
+  .funnel-seg.warm { background: var(--purple); }
+  .funnel-seg.worker { background: var(--accent); }
+  .funnel-seg.cancel { background: var(--red); }
+  .funnel-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .funnel-card {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .funnel-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px;
+  }
+  .funnel-val { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .funnel-pct { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span>Castle Concurrent Agent Orchestrator</span>
+      <span id="modeBadge" class="pill">LOADING</span>
+      <span id="wsBadge" class="pill">WS: connecting</span>
+    </div>
+    <div class="header-metrics">
+      <span id="speedupBadge" class="pill speedup" title="Sum of task durations divided by merged busy wall-clock span">Speedup: —</span>
+      <span id="upstreamPill" class="pill">Upstream: 0</span>
+      <span id="coalescedPill" class="pill">Coalesced: 0</span>
+      <span id="cacheHitPill" class="pill">Cache Hits: 0</span>
+      <span id="tasksPill" class="pill">Tasks: 0</span>
+      <button id="clearCacheBtn" class="btn sm" type="button" title="Clear single-flight cache so repeated tickers re-fetch">Clear Cache</button>
+      <button id="analyticsToggleBtn" class="btn sm" type="button" title="Open Impact & Swarm Analytics Dashboard">Analytics</button>
+    </div>
+  </header>
+
+  <div class="room-bar">
+    <div id="roomTabs" class="room-tabs"></div>
+    <div class="traffic-bar">
+      <span id="trafficStatus" class="pill">Traffic: OFF</span>
+      <select id="trafficPace" class="compact" aria-label="Traffic pace">
+        <option value="calm">Pace: Calm (2.6s)</option>
+        <option value="busy" selected>Pace: Busy (1.3s)</option>
+        <option value="chaos">Pace: Chaos (0.65s)</option>
+      </select>
+      <button id="trafficBtn" class="btn sm primary" type="button">Start Traffic</button>
+    </div>
+  </div>
+
+  <div id="workspaceView" class="main">
+    <section class="pane">
+      <div class="pane-header">
+        <span>Group Chat Stream (<span id="activeRoomLabel">#semis-desk</span>)</span>
+        <span class="pane-header-right">
+          <span id="msgCountLabel">0 messages</span>
+          <button id="clearChatBtn" class="btn sm danger" type="button" onclick="clearActiveChat()" title="Clear messages, workers, and analytics for this room only (keeps market cache)">Clear #semis-desk</button>
+        </span>
+      </div>
+      <div class="scenarios">
+        <button class="btn" type="button" onclick="runBurstScenario()" title="3 distinct fresh tickers across 3 speakers in parallel">Burst (3 Peers)</button>
+        <button class="btn" type="button" onclick="runPivotRaceScenario()" title="Rapid mid-flight pivot bumping egress revision">Pivot Race</button>
+        <button class="btn" type="button" onclick="runCoalesceScenario()" title="Multiple speakers hit the same ticker concurrently">Shared Ticker Coalesce</button>
+        <button class="btn" type="button" onclick="runChaosScenario()" title="Deep query + banter noise + fast out-of-order query">Noise + Out-of-Order</button>
+      </div>
+      <div id="chatFeed" class="chat-feed"></div>
+      <div class="composer-wrap">
+        <div id="replyBanner" class="reply-banner">
+          <span id="replyLabel">Replying to message</span>
+          <button class="btn sm" type="button" onclick="clearReplyTarget()">×</button>
+        </div>
+        <form class="composer" onsubmit="handleManualSubmit(event)">
+          <select id="senderSelect" aria-label="Sender">
+            <option value="u_alice|Alice">Alice</option>
+            <option value="u_bob|Bob">Bob</option>
+            <option value="u_charlie|Charlie">Charlie</option>
+            <option value="u_diana|Diana">Diana</option>
+            <option value="u_eli|Eli">Eli</option>
+          </select>
+          <button id="mentionPillBtn" class="mention-pill" type="button" onclick="toggleMentionInInput()" title="Click to prefix @castle (or send without @castle to demo 0-LLM mention gate)">@castle</button>
+          <input id="chatInput" type="text" placeholder="Chat in #semis-desk: include @castle to ask the agent..." autocomplete="off" />
+          <button class="send-circle" type="submit" aria-label="Send message" title="Send">↑</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="pane">
+      <div class="pane-header">
+        <span>Concurrency &amp; Telemetry</span>
+        <span id="activeCountLabel">0 active</span>
+      </div>
+      <div class="telemetry-body">
+        <div class="section">
+          <div class="section-title">
+            <span>Concurrency Swimlanes</span>
+            <span id="swimlaneSpanLabel">span 0.00s</span>
+          </div>
+          <div id="ganttContainer" class="gantt">
+            <div class="gantt-empty">No tasks in this room yet. Trigger a scenario or start traffic.</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">
+            <span>Task Workers &amp; Mid-Flight Controls</span>
+            <span id="workerCountLabel">0 workers</span>
+          </div>
+          <div id="workersGrid" class="workers-grid"></div>
+        </div>
+
+        <div class="section" style="border-bottom: none; flex: 1;">
+          <div class="section-title">
+            <span>Telemetry Event Stream</span>
+            <span id="eventCountLabel">0 events</span>
+          </div>
+          <div id="eventsList" class="events-list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section id="analyticsView" class="analytics-view" aria-label="Impact & Swarm Analytics">
+    <div class="analytics-toolbar">
+      <div class="analytics-toolbar-left">
+        <strong style="font-size:14px;">Impact &amp; Swarm Efficiency Analytics</strong>
+        <select id="analyticsScope" class="compact" aria-label="Analytics Scope">
+          <option value="all">Scope: All Rooms</option>
+          <option value="room" id="analyticsScopeRoomOpt">Scope: Current Room (#semis-desk)</option>
+        </select>
+      </div>
+      <div class="analytics-toolbar-right">
+        <button class="btn sm" type="button" onclick="fetchAnalytics()">Refresh</button>
+        <button id="analyticsClearChatBtn" class="btn sm danger" type="button" onclick="clearActiveChat()">Clear #semis-desk</button>
+        <button class="btn sm" type="button" onclick="clearMarketCache()">Clear Cache</button>
+        <button class="btn sm primary" type="button" onclick="toggleAnalytics(false)">Back to Workspace</button>
+      </div>
+    </div>
+
+    <div id="kpiGrid" class="kpi-grid">
+      <div class="kpi-card">
+        <div id="kpiApiLabel" class="kpi-label">Market API Calls Saved / Total</div>
+        <div id="kpiApiSaved" class="kpi-value green">0 / 0 (0.0%)</div>
+        <div id="kpiApiSub" class="kpi-sub">Waiting for tool requests...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">LLM Calls Saved vs. Baseline</div>
+        <div id="kpiLlmSaved" class="kpi-value blue">0 / 0 (0.0%)</div>
+        <div id="kpiLlmSub" class="kpi-sub">Debounce + filter + warm swarm reuse</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Prompt Cache Read / Total</div>
+        <div id="kpiPromptSaved" class="kpi-value purple">0 / 0 (0.0%)</div>
+        <div id="kpiPromptSub" class="kpi-sub">0 fresh input · 0 cache write · 0 output</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Concurrency Time Saved / Work</div>
+        <div id="kpiTimeSaved" class="kpi-value teal">+0.00s / 0.00s (0.0%)</div>
+        <div id="kpiTimeSub" class="kpi-sub">0.00s busy wall clock · 0.00x parallel speedup</div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-box-header">
+        <span class="panel-box-title">Inbound Message → Worker &amp; LLM Funnel</span>
+        <span id="funnelShieldBadge" class="pill">0.0% shielded from cold worker spawns · 0 replies committed</span>
+      </div>
+      <div id="funnelBar" class="funnel-bar"></div>
+      <div id="funnelGrid" class="funnel-grid"></div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-box-header">
+        <span class="panel-box-title">Swarm Context &amp; Guardrail Efficiency</span>
+        <span id="swarmMetaBadge" class="pill">0 workers spawned</span>
+      </div>
+      <div class="swarm-note">
+        Ambient room banter without <code>@castle</code> stays in the 12-message sliding window at zero LLM cost via the deterministic mention gate. For <code>@castle</code> asks, specialized per-task workers remain warm with retained tool and reasoning history to handle additive amendments, thread extensions, and cross-peer context queries without cold restarts, while Egress Fencing and Ownership Guards block stale or spoofed updates.
+      </div>
+      <div id="swarmTiles" class="swarm-tiles"></div>
+    </div>
+
+    <div class="analytics-panels">
+      <div class="panel-box">
+        <div class="panel-box-header">
+          <span class="panel-box-title">Specialized Worker Swarm Roster</span>
+          <span id="rosterCountBadge" class="pill">0 specialists</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Room</th>
+                <th>Owner &amp; Tickers</th>
+                <th>Status</th>
+                <th>Rev</th>
+                <th>Retained Context</th>
+                <th>Cache Read</th>
+                <th>Topic</th>
+              </tr>
+            </thead>
+            <tbody id="rosterBody">
+              <tr><td colspan="7" style="color:var(--muted);">No workers yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <div class="panel-box-header">
+          <span class="panel-box-title">Token &amp; Single-Flight Cache Breakdown</span>
+          <span id="tokenHitRateBadge" class="pill">0.0% cache read</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Calls / Hits</th>
+              <th>Input / Upstream</th>
+              <th>Cached / Saved</th>
+              <th>Output</th>
+            </tr>
+          </thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const TICKER_POOLS = {
+  semis: ["NVDA", "AMD", "AVGO", "TSM", "MU"],
+  mega: ["AAPL", "MSFT", "META", "GOOG", "AMZN"],
+  highbeta: ["TSLA", "PLTR", "COIN", "SPY", "QQQ"],
+};
+const ALL_TICKERS = [...TICKER_POOLS.semis, ...TICKER_POOLS.mega, ...TICKER_POOLS.highbeta];
+const SPEAKERS = [
+  { id: "u_alice", name: "Alice" },
+  { id: "u_bob", name: "Bob" },
+  { id: "u_charlie", name: "Charlie" },
+  { id: "u_diana", name: "Diana" },
+  { id: "u_eli", name: "Eli" },
+];
+const PACE_MS = { calm: 2600, busy: 1300, chaos: 650 };
+
+let tickerDeck = [];
+let activeChatId = "semis-desk";
+const roomOrder = ["semis-desk", "macro-chat"];
+const roomState = {};
+let ws = null;
+let wsReconnectTimer = null;
+let swimlaneTimer = null;
+let trafficTimer = null;
+let trafficCount = 0;
+let replyTarget = null; // { messageId, label }
+let analyticsOpen = false;
+
+function esc(v) {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getRoom(chatId = activeChatId) {
+  if (!roomState[chatId]) {
+    roomState[chatId] = {
+      messages: [],
+      seenMessageIds: new Set(),
+      outboundIds: new Set(),
+      lastOutboundSeq: 0,
+      tasks: [],
+      events: [],
+      seenEventIds: new Set(),
+    };
+  }
+  return roomState[chatId];
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function pickFreshTickers(count, exclude = []) {
+  const excluded = new Set(exclude);
+  const picked = [];
+  let guard = 0;
+  while (picked.length < count && guard < 60) {
+    guard++;
+    if (tickerDeck.length === 0) {
+      tickerDeck = shuffle(ALL_TICKERS);
+    }
+    const sym = tickerDeck.pop();
+    if (!excluded.has(sym) && !picked.includes(sym)) {
+      picked.push(sym);
+    }
+  }
+  while (picked.length < count) {
+    const fallback = ALL_TICKERS[Math.floor(Math.random() * ALL_TICKERS.length)];
+    if (!picked.includes(fallback)) picked.push(fallback);
+  }
+  return picked;
+}
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function isTerminalStatus(status) {
+  return status === "COMPLETED" || status === "CANCELLED" || status === "FAILED";
+}
+
+function authHeaders() {
+  const token = window.localStorage.getItem("castle_api_token");
+  const h = { "Content-Type": "application/json" };
+  if (token) h["Authorization"] = "Bearer " + token;
+  return h;
+}
+
+async function postMessage(senderId, senderName, text, replyToMessageId = null, targetChatId = activeChatId) {
+  const room = getRoom(targetChatId);
+  const res = await fetch(`/chats/${encodeURIComponent(targetChatId)}/messages`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      sender_id: senderId,
+      sender_name: senderName,
+      text,
+      reply_to_message_id: replyToMessageId || null,
+    }),
+  });
+  if (!res.ok) {
+    appendSystemNotice(targetChatId, `POST failed (${res.status}): ${await res.text()}`);
+    return null;
+  }
+  const data = await res.json();
+  if (!room.seenMessageIds.has(data.message_id)) {
+    room.seenMessageIds.add(data.message_id);
+    room.messages.push({
+      id: data.message_id,
+      kind: "user",
+      senderName,
+      senderId,
+      text,
+      replyToMessageId,
+      timestamp: new Date().toISOString(),
+    });
+    if (targetChatId === activeChatId) renderChat();
+  }
+  return data.message_id;
+}
+
+function appendSystemNotice(chatId, text) {
+  const room = getRoom(chatId);
+  room.messages.push({
+    id: "sys_" + Math.random().toString(36).slice(2, 9),
+    kind: "sys",
+    text,
+    timestamp: new Date().toISOString(),
+  });
+  if (chatId === activeChatId) renderChat();
+}
+
+// --- Scenario Buttons (Dynamic 15-Ticker Pools + Varied Templates) ---
+async function runBurstScenario() {
+  const [t1, t2, t3] = pickFreshTickers(3);
+  const templates = [
+    () => `@castle What is ${t1}'s latest close and 30d realized vol?`,
+    () => `@castle Pull headlines and 14d performance on ${t2}`,
+    () => `@castle Compare ${t3} momentum vs ${t1} today`,
+  ];
+  const speakers = shuffle(SPEAKERS).slice(0, 3);
+  postMessage(speakers[0].id, speakers[0].name, templates[0]());
+  setTimeout(() => postMessage(speakers[1].id, speakers[1].name, templates[1]()), 140);
+  setTimeout(() => postMessage(speakers[2].id, speakers[2].name, templates[2]()), 280);
+}
+
+async function runPivotRaceScenario() {
+  const [t1, t2] = pickFreshTickers(2);
+  const opener = pickRandom(SPEAKERS);
+  const asks = [
+    `@castle Full rundown on ${t1}: price, 30d vol, and recent news`,
+    `@castle Check ${t1} close, return, and top catalysts`,
+    `@castle Give me a quick read on ${t1} price action and headlines`,
+  ];
+  const pivots = [
+    `@castle Actually scratch ${t1}, pivot to ${t2} instead`,
+    `@castle Wait hold on, switch that to ${t2}, ignore ${t1}`,
+    `@castle Forget ${t1}, give me ${t2} instead`,
+  ];
+  const msgId = await postMessage(opener.id, opener.name, pickRandom(asks));
+  setTimeout(() => {
+    postMessage(opener.id, opener.name, pickRandom(pivots), msgId);
+  }, 600);
+}
+
+async function runCoalesceScenario() {
+  const [t1, t2] = pickFreshTickers(2);
+  const speakers = shuffle(SPEAKERS).slice(0, 3);
+  const prompts = [
+    `@castle ${t1} latest close + headlines?`,
+    `@castle Check ${t1} 30d vol and 14d move`,
+    `@castle Compare ${t1} vs ${t2} quickly`,
+  ];
+  prompts.forEach((p, idx) => {
+    setTimeout(() => postMessage(speakers[idx].id, speakers[idx].name, p), idx * 90);
+  });
+}
+
+async function runChaosScenario() {
+  const [t1, t2] = pickFreshTickers(2);
+  const [s1, s2, s3] = shuffle(SPEAKERS);
+  const banter = pickRandom([
+    "lol anyone watching ES futures right now?",
+    "grabbing coffee brb",
+    "wild opening print today",
+    "gm desk, who ordered volatility",
+  ]);
+  postMessage(s1.id, s1.name, `@castle Deep dive ${t1} vs ${t2}: price, 30d realized vol, and latest news`);
+  setTimeout(() => postMessage(s2.id, s2.name, banter), 160);
+  setTimeout(() => postMessage(s3.id, s3.name, `@castle ${t2} quick close?`), 300);
+}
+
+// --- Live Busy-Chat Traffic Generator ---
+function toggleTraffic() {
+  if (trafficTimer) {
+    stopTraffic();
+  } else {
+    startTraffic();
+  }
+}
+
+function startTraffic() {
+  stopTraffic();
+  const btn = document.getElementById("trafficBtn");
+  btn.textContent = "Stop Traffic";
+  btn.classList.remove("primary");
+  btn.classList.add("danger");
+  scheduleNextTrafficTick(150);
+}
+
+function stopTraffic() {
+  if (trafficTimer) {
+    clearTimeout(trafficTimer);
+    trafficTimer = null;
+  }
+  const btn = document.getElementById("trafficBtn");
+  btn.textContent = "Start Traffic";
+  btn.classList.remove("danger");
+  btn.classList.add("primary");
+  updateTrafficBadge();
+}
+
+function updateTrafficBadge() {
+  const el = document.getElementById("trafficStatus");
+  const pace = document.getElementById("trafficPace").value.toUpperCase();
+  if (trafficTimer) {
+    el.textContent = `Traffic: ${pace} (${trafficCount} sent)`;
+    el.className = "pill live";
+  } else {
+    el.textContent = "Traffic: OFF";
+    el.className = "pill";
+  }
+}
+
+function scheduleNextTrafficTick(overrideMs = null) {
+  const paceKey = document.getElementById("trafficPace").value;
+  const base = PACE_MS[paceKey] || 1300;
+  const jitter = Math.round(base * (0.75 + Math.random() * 0.5));
+  const delay = overrideMs !== null ? overrideMs : jitter;
+  updateTrafficBadge();
+  trafficTimer = setTimeout(async () => {
+    if (!trafficTimer) return;
+    await emitTrafficMessage();
+    if (trafficTimer) scheduleNextTrafficTick();
+  }, delay);
+}
+
+async function emitTrafficMessage() {
+  const room = getRoom(activeChatId);
+  const activeTasks = room.tasks.filter(t => !isTerminalStatus(t.status));
+  const completedTasks = room.tasks.filter(t => t.status === "COMPLETED");
+  const roll = Math.random();
+  trafficCount++;
+
+  if (roll < 0.14 && activeTasks.length > 0) {
+    // Mid-flight additive or pivot from task owner
+    const target = pickRandom(activeTasks);
+    const [fresh] = pickFreshTickers(1, target.tickers || []);
+    const text = Math.random() < 0.55
+      ? `@castle also add ${fresh} to that comparison`
+      : `@castle actually pivot to ${fresh} instead`;
+    await postMessage(target.owner_id, target.owner_name, text, target.origin_message_id);
+  } else if (roll < 0.20 && activeTasks.length > 0) {
+    // Cross-user spoof cancel to showcase ownership guardrail
+    const target = pickRandom(activeTasks);
+    const other = pickRandom(SPEAKERS.filter(s => s.id !== target.owner_id));
+    const sym = (target.tickers && target.tickers[0]) ? target.tickers[0] + " " : "";
+    await postMessage(other.id, other.name, `@castle cancel ${target.owner_name}'s ${sym}task`, target.origin_message_id);
+  } else if (roll < 0.32 && completedTasks.length > 0) {
+    // Reply-to extend on a completed task
+    const target = pickRandom(completedTasks);
+    const [fresh] = pickFreshTickers(1, target.tickers || []);
+    const spk = pickRandom(SPEAKERS);
+    const replyId = target.last_outbound_message_id || target.origin_message_id;
+    await postMessage(spk.id, spk.name, `@castle follow up on that: how does ${fresh} look next to it?`, replyId);
+  } else if (roll < 0.48) {
+    // Group chat banter (no @castle -> deterministic 0-LLM mention_gate_skipped)
+    const spk = pickRandom(SPEAKERS);
+    const banter = pickRandom([
+      "gm desk, coffee first",
+      "lol look at that candle",
+      "anyone watching 10y yields?",
+      "brb lunch",
+      "nice print on the close",
+      "lmao wild tape today",
+    ]);
+    await postMessage(spk.id, spk.name, banter);
+  } else {
+    // Ticker ask (sometimes overlapping an active ticker to trigger coalescing!)
+    const spk = pickRandom(SPEAKERS);
+    const activeSym = activeTasks.flatMap(t => t.tickers || []);
+    let t1;
+    if (activeSym.length > 0 && Math.random() < 0.35) {
+      t1 = pickRandom(activeSym);
+    } else {
+      [t1] = pickFreshTickers(1);
+    }
+    const [t2] = pickFreshTickers(1, [t1]);
+    const asks = [
+      `@castle Quick price check on ${t1}?`,
+      `@castle Pull ${t1} headlines and 30d vol`,
+      `@castle Compare ${t1} vs ${t2} today`,
+      `@castle Any news driving ${t1} right now?`,
+      `@castle ${t1} latest close + 14d trend`,
+    ];
+    await postMessage(spk.id, spk.name, pickRandom(asks));
+  }
+  updateTrafficBadge();
+}
+
+// --- Manual Composer & Inline Card Actions ---
+const MENTION_DETECT_RE = /(^|[^\w])@castle(?![\w])/i;
+
+function syncMentionPillState() {
+  const input = document.getElementById("chatInput");
+  const pill = document.getElementById("mentionPillBtn");
+  if (!input || !pill) return;
+  const hasMention = MENTION_DETECT_RE.test(input.value);
+  pill.classList.toggle("active", hasMention);
+  pill.title = hasMention
+    ? "@castle wake-word active (click to remove and send un-mentioned room chat)"
+    : "Click to prefix @castle (or send without @castle to demo 0-LLM mention gate)";
+}
+
+function toggleMentionInInput() {
+  const input = document.getElementById("chatInput");
+  if (!input) return;
+  if (MENTION_DETECT_RE.test(input.value)) {
+    input.value = input.value
+      .replace(/(^|[^\w])@castle(?![\w])\s*[,:;]?\s*/gi, "$1")
+      .replace(/^\s+/, "");
+  } else {
+    const cur = input.value.trimStart();
+    input.value = cur ? `@castle ${cur}` : "@castle ";
+  }
+  syncMentionPillState();
+  input.focus();
+  const end = input.value.length;
+  input.setSelectionRange(end, end);
+}
+
+async function handleManualSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  const [senderId, senderName] = document.getElementById("senderSelect").value.split("|");
+  const rId = replyTarget ? replyTarget.messageId : null;
+  input.value = "";
+  syncMentionPillState();
+  clearReplyTarget();
+  await postMessage(senderId, senderName, text, rId);
+}
+
+function replyToOutbound(outboundId) {
+  const room = getRoom(activeChatId);
+  const m = room.messages.find(x => x.id === outboundId);
+  if (!m) return;
+  setReplyTarget(m.id, `seq #${m.seq} (@${m.targetSenderName})`);
+  const input = document.getElementById("chatInput");
+  if (input && !input.value.trim()) {
+    input.value = "@castle ";
+    syncMentionPillState();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+}
+
+function setReplyTarget(messageId, label) {
+  replyTarget = { messageId, label };
+  const banner = document.getElementById("replyBanner");
+  document.getElementById("replyLabel").textContent = "Replying to: " + label;
+  banner.classList.add("active");
+  const input = document.getElementById("chatInput");
+  input.focus();
+}
+
+function clearReplyTarget() {
+  replyTarget = null;
+  document.getElementById("replyBanner").classList.remove("active");
+}
+
+function workerAction(taskId, action) {
+  const room = getRoom(activeChatId);
+  const task = room.tasks.find(t => t.task_id === taskId);
+  if (!task) return;
+  const [fresh] = pickFreshTickers(1, task.tickers || []);
+  if (action === "add") {
+    postMessage(task.owner_id, task.owner_name, `@castle also include ${fresh} in that comparison`, task.origin_message_id);
+  } else if (action === "pivot") {
+    postMessage(task.owner_id, task.owner_name, `@castle actually pivot to ${fresh} instead`, task.origin_message_id);
+  } else if (action === "cancel") {
+    postMessage(task.owner_id, task.owner_name, `@castle cancel that task`, task.origin_message_id);
+  } else if (action === "spoof") {
+    const other = pickRandom(SPEAKERS.filter(s => s.id !== task.owner_id));
+    const sym = (task.tickers && task.tickers[0]) ? task.tickers[0] + " " : "";
+    postMessage(other.id, other.name, `@castle cancel ${task.owner_name}'s ${sym}task`, task.origin_message_id);
+  } else if (action === "extend") {
+    const replyId = task.last_outbound_message_id || task.origin_message_id;
+    const label = `${task.owner_name} (${(task.tickers || []).join(",") || task.topic})`;
+    setReplyTarget(replyId, label);
+    const input = document.getElementById("chatInput");
+    if (!input.value.trim()) {
+      input.value = `@castle Compare that with ${fresh}`;
+      syncMentionPillState();
+    }
+  }
+}
+
+// --- Multi-Room Tabs & Cache Clear ---
+function renderRoomTabs() {
+  const el = document.getElementById("roomTabs");
+  const html = roomOrder.map(cid => {
+    const r = getRoom(cid);
+    const activeN = r.tasks.filter(t => !isTerminalStatus(t.status)).length;
+    const badge = activeN > 0 ? `<span class="badge">${activeN}</span>` : "";
+    const cls = cid === activeChatId ? "room-tab active" : "room-tab";
+    return `<button class="${cls}" type="button" onclick="switchRoom('${esc(cid)}')">#${esc(cid)}${badge}</button>`;
+  }).join("") + `<button class="room-add" type="button" onclick="addRoom()">+ Room</button>`;
+  el.innerHTML = html;
+  document.getElementById("activeRoomLabel").textContent = "#" + activeChatId;
+  const clearBtn = document.getElementById("clearChatBtn");
+  if (clearBtn) clearBtn.textContent = `Clear #${activeChatId}`;
+  const anaClearBtn = document.getElementById("analyticsClearChatBtn");
+  if (anaClearBtn) anaClearBtn.textContent = `Clear #${activeChatId}`;
+  const scopeOpt = document.getElementById("analyticsScopeRoomOpt");
+  if (scopeOpt) scopeOpt.textContent = `Scope: Current Room (#${activeChatId})`;
+  const chatInput = document.getElementById("chatInput");
+  if (chatInput) chatInput.placeholder = `Chat in #${activeChatId}: include @castle to ask the agent...`;
+}
+
+async function clearActiveChat() {
+  const targetChat = activeChatId;
+  const btns = [document.getElementById("clearChatBtn"), document.getElementById("analyticsClearChatBtn")];
+  btns.forEach(b => { if (b) b.disabled = true; });
+  try {
+    const res = await fetch(`/chats/${encodeURIComponent(targetChat)}/clear`, {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    if (!res.ok) {
+      appendSystemNotice(targetChat, `Clear #${targetChat} failed (${res.status}).`);
+      return;
+    }
+    delete roomState[targetChat];
+    getRoom(targetChat);
+    clearReplyTarget();
+    appendSystemNotice(targetChat, `Cleared #${targetChat} workers, messages, and telemetry (shared market cache preserved).`);
+    renderRoomTabs();
+    renderAllActive();
+    pollHealth();
+    fetchAnalytics();
+  } finally {
+    btns.forEach(b => { if (b) b.disabled = false; });
+  }
+}
+
+function toggleAnalytics(forceOpen = null) {
+  analyticsOpen = forceOpen === null ? !analyticsOpen : Boolean(forceOpen);
+  const wsView = document.getElementById("workspaceView");
+  const anaView = document.getElementById("analyticsView");
+  const btn = document.getElementById("analyticsToggleBtn");
+  wsView.style.display = analyticsOpen ? "none" : "grid";
+  anaView.classList.toggle("active", analyticsOpen);
+  btn.classList.toggle("active-toggle", analyticsOpen);
+  btn.textContent = analyticsOpen ? "Workspace" : "Analytics";
+  if (analyticsOpen) {
+    fetchAnalytics();
+  }
+}
+
+async function fetchAnalytics() {
+  try {
+    const scope = document.getElementById("analyticsScope")?.value || "all";
+    const qs = scope === "room" ? `?chat_id=${encodeURIComponent(activeChatId)}` : "";
+    const res = await fetch(`/analytics${qs}`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    renderAnalytics(data);
+  } catch (_) {}
+}
+
+function renderAnalytics(d) {
+  const c = d.cache || {};
+  const ls = d.llm_savings || {};
+  const fn = d.funnel || {};
+  const tok = d.tokens || {};
+  const conc = d.concurrency || {};
+  const sw = d.swarm || {};
+
+  const apiSaved = c.upstream_calls_saved ?? 0;
+  const apiTotal = c.total_tool_requests ?? 0;
+  const apiRate = c.cache_hit_rate_pct ?? 0;
+  const isRoomScope = (document.getElementById("analyticsScope")?.value || "all") === "room";
+  document.getElementById("kpiApiLabel").textContent = isRoomScope
+    ? "Market API Calls Saved / Total (Global Cache)"
+    : "Market API Calls Saved / Total";
+  document.getElementById("kpiApiSaved").textContent = `${apiSaved} / ${apiTotal} (${apiRate}%)`;
+  document.getElementById("kpiApiSub").textContent =
+    `${c.upstream_calls ?? 0} live upstream made · ${c.coalesced_hits ?? 0} coalesced + ${c.cache_hits ?? 0} TTL cache saved`;
+
+  const llmSaved = ls.total_estimated_llm_calls_saved ?? 0;
+  const llmMade = ls.total_llm_calls_made ?? 0;
+  const llmBase = ls.baseline_llm_calls ?? (llmMade + llmSaved);
+  const llmPct = ls.llm_call_savings_pct ?? 0;
+  const peerMade = ls.peer_llm_calls_made ?? 0;
+  const peerTxt = peerMade > 0 ? ` + ${peerMade} peer` : "";
+  const fGate = fn.mention_gate_skipped ?? sw.mention_gate_skipped ?? 0;
+  const gateSubTxt = fGate > 0 ? ` · ${fGate} gated pre-LLM (excluded)` : "";
+  document.getElementById("kpiLlmSaved").textContent = `${llmSaved} / ${llmBase} (${llmPct}%)`;
+  document.getElementById("kpiLlmSub").textContent =
+    `${llmMade} made (${ls.router_calls_made ?? 0} router + ${ls.worker_calls_made ?? 0} worker${peerTxt}) · ${llmSaved} saved (${ls.router_calls_saved_via_debounce ?? 0} debounce, ${ls.worker_spawns_avoided_via_filter ?? 0} filtered, ${ls.cold_restarts_avoided_via_swarm_context ?? 0} warm/peer)${gateSubTxt}`;
+
+  const pRead = tok.total_cache_read_tokens ?? 0;
+  const pTotal = tok.total_prompt_tokens ?? ((tok.total_input_tokens ?? 0) + pRead + (tok.total_cache_creation_tokens ?? 0));
+  document.getElementById("kpiPromptSaved").textContent =
+    `${pRead.toLocaleString()} / ${pTotal.toLocaleString()} (${tok.prompt_cache_hit_rate_pct ?? 0}%)`;
+  document.getElementById("kpiPromptSub").textContent =
+    `${(tok.total_input_tokens ?? 0).toLocaleString()} fresh input · ${(tok.total_cache_creation_tokens ?? 0).toLocaleString()} cache write · ${(tok.total_output_tokens ?? 0).toLocaleString()} output`;
+
+  const wallSaved = Number(conc.wall_time_saved_seconds ?? 0).toFixed(2);
+  const totalWork = Number(conc.total_worker_work_seconds ?? 0).toFixed(2);
+  const redPct = conc.wall_time_reduction_pct ?? 0;
+  document.getElementById("kpiTimeSaved").textContent = `+${wallSaved}s / ${totalWork}s (${redPct}%)`;
+  document.getElementById("kpiTimeSub").textContent =
+    `${Number(conc.merged_busy_wall_seconds ?? 0).toFixed(2)}s busy wall clock · ${Number(conc.concurrency_speedup ?? 0).toFixed(2)}x parallel speedup`;
+
+  const msgTotal = fn.messages_received ?? sw.messages_received ?? 0;
+  const fDebounce = fn.absorbed_by_debounce ?? 0;
+  const fBanter = fn.filtered_banter ?? 0;
+  const fDirect = fn.handled_direct ?? 0;
+  const fWarm = fn.reused_warm_worker ?? 0;
+  const fNew = fn.escalated_to_new_worker ?? 0;
+  const fCancel = fn.cancellations_and_guards ?? 0;
+  const cancelNote = fCancel > 0 ? ` · ${fCancel} canceled/guarded` : "";
+  document.getElementById("funnelShieldBadge").textContent =
+    `${fn.msg_shielded_pct ?? 0}% shielded from cold worker spawns · ${fn.outbound_replies ?? 0} replies committed${cancelNote}`;
+
+  const segSum = fGate + fDebounce + fBanter + fDirect + fWarm + fNew + fCancel;
+  const segs = [
+    ["gate", fGate, `@castle gated (0 LLM): ${fGate}`],
+    ["debounce", fDebounce, `Debounced: ${fDebounce}`],
+    ["banter", fBanter, `Router ignored: ${fBanter}`],
+    ["direct", fDirect, `Direct replies: ${fDirect}`],
+    ["warm", fWarm, `Warm worker reused: ${fWarm}`],
+    ["worker", fNew, `New workers spawned: ${fNew}`],
+    ["cancel", fCancel, `Cancelled / guarded: ${fCancel}`],
+  ];
+  document.getElementById("funnelBar").innerHTML = segSum > 0
+    ? segs.filter(([, v]) => v > 0).map(([cls, v, title]) =>
+        `<div class="funnel-seg ${cls}" style="width:${((v / segSum) * 100).toFixed(2)}%;" title="${esc(title)}"></div>`
+      ).join("")
+    : "";
+
+  const pctOfMsg = v => msgTotal > 0 ? `${((v / msgTotal) * 100).toFixed(1)}%` : "0.0%";
+  const funnelCards = [
+    ["#e6edf3", "Messages Sent", `${msgTotal}`, "100% denominator"],
+    ["#8b9bb4", "@castle Gated", `${fGate} / ${msgTotal}`, `${pctOfMsg(fGate)} 0-LLM banter`],
+    ["#6e7681", "Debounced", `${fDebounce} / ${msgTotal}`, `${pctOfMsg(fDebounce)} absorbed`],
+    ["var(--amber)", "Router Ignored", `${fBanter} / ${msgTotal}`, `${pctOfMsg(fBanter)} post-@castle`],
+    ["var(--teal)", "Direct Reply", `${fDirect} / ${msgTotal}`, `${pctOfMsg(fDirect)} zero-worker`],
+    ["var(--purple)", "Warm Reused", `${fWarm} / ${msgTotal}`, `${pctOfMsg(fWarm)} amend/extend`],
+    ["var(--accent)", "New Workers", `${fNew} / ${msgTotal}`, `${pctOfMsg(fNew)} spawned`],
+  ];
+  document.getElementById("funnelGrid").innerHTML = funnelCards.map(([color, lbl, val, sub]) => `
+    <div class="funnel-card">
+      <div class="swarm-tile-lbl"><span class="funnel-dot" style="background:${color};"></span>${esc(lbl)}</div>
+      <div class="funnel-val">${esc(val)}</div>
+      <div class="funnel-pct">${esc(sub)}</div>
+    </div>
+  `).join("");
+
+  document.getElementById("swarmMetaBadge").textContent =
+    `${sw.workers_spawned ?? 0} workers spawned · ${msgTotal} msgs sent · ${fGate} mention-gated`;
+
+  const tiles = [
+    ["@castle Gate Skips", sw.mention_gate_skipped ?? 0],
+    ["Additive Amends", sw.additive_amendments ?? 0],
+    ["Warm Extensions", sw.warm_extensions ?? 0],
+    ["Peer Queries", sw.peer_queries_answered ?? 0],
+    ["Router Filter / Direct", (sw.banter_ignored ?? 0) + (sw.direct_replies ?? 0)],
+    ["Stale Drafts Fenced", sw.stale_drafts_fenced ?? 0],
+    ["Spoof Guards Fired", sw.cross_user_guards_triggered ?? 0],
+  ];
+  document.getElementById("swarmTiles").innerHTML = tiles.map(([lbl, val]) => `
+    <div class="swarm-tile">
+      <div class="swarm-tile-val">${esc(val)}</div>
+      <div class="swarm-tile-lbl">${esc(lbl)}</div>
+    </div>
+  `).join("");
+
+  const specs = d.specialists || [];
+  document.getElementById("rosterCountBadge").textContent = `${specs.length} specialists`;
+  const rosterBody = document.getElementById("rosterBody");
+  if (specs.length === 0) {
+    rosterBody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No workers recorded for this scope yet.</td></tr>`;
+  } else {
+    rosterBody.innerHTML = specs.map(s => {
+      const syms = (s.tickers || []).map(sym => `<span class="ticker-tag">${esc(sym)}</span>`).join(" ");
+      const warm = s.warm_in_peer_dir ? ` <span class="warm-badge">WARM PEER</span>` : "";
+      const cacheRead = (s.token_usage && s.token_usage.cache_read_input_tokens) ? s.token_usage.cache_read_input_tokens : 0;
+      return `
+        <tr>
+          <td class="nowrap">#${esc(s.chat_id)}</td>
+          <td><strong>${esc(s.owner_name)}</strong> ${syms}</td>
+          <td><span class="status-badge st-${esc(s.status)}">${esc(s.status)}</span></td>
+          <td class="nowrap">rev ${esc(s.revision)}</td>
+          <td class="nowrap">${esc(s.context_messages)} msgs${warm}</td>
+          <td class="nowrap">${esc(cacheRead)}</td>
+          <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(s.topic)}">${esc(s.topic)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  const rTok = tok.router || {};
+  const wTok = tok.worker || {};
+  document.getElementById("tokenHitRateBadge").textContent = `${tok.prompt_cache_hit_rate_pct ?? 0}% cache read`;
+  document.getElementById("breakdownBody").innerHTML = `
+    <tr>
+      <td><strong>Thin Ingress Router</strong></td>
+      <td>${esc(sw.router_calls ?? 0)} calls</td>
+      <td>${esc((rTok.input_tokens ?? 0).toLocaleString())}</td>
+      <td>${esc((rTok.cache_read_input_tokens ?? 0).toLocaleString())}</td>
+      <td>${esc((rTok.output_tokens ?? 0).toLocaleString())}</td>
+    </tr>
+    <tr>
+      <td><strong>Specialized Workers</strong></td>
+      <td>${esc(sw.worker_llm_turns ?? 0)} turns</td>
+      <td>${esc((wTok.input_tokens ?? 0).toLocaleString())}</td>
+      <td>${esc((wTok.cache_read_input_tokens ?? 0).toLocaleString())}</td>
+      <td>${esc((wTok.output_tokens ?? 0).toLocaleString())}</td>
+    </tr>
+    <tr>
+      <td><strong>Total LLM Tokens</strong></td>
+      <td>${esc((sw.router_calls ?? 0) + (sw.worker_llm_turns ?? 0))}</td>
+      <td>${esc((tok.total_input_tokens ?? 0).toLocaleString())}</td>
+      <td>${esc((tok.total_cache_read_tokens ?? 0).toLocaleString())}</td>
+      <td>${esc((tok.total_output_tokens ?? 0).toLocaleString())}</td>
+    </tr>
+    <tr>
+      <td><strong>Single-Flight Market Cache</strong></td>
+      <td>${esc(c.total_tool_requests ?? 0)} tool reqs</td>
+      <td>${esc(c.upstream_calls ?? 0)} upstream</td>
+      <td>${esc(c.upstream_calls_saved ?? 0)} saved (${esc(c.cache_hit_rate_pct ?? 0)}%)</td>
+      <td>${esc(c.errors ?? 0)} errs</td>
+    </tr>
+  `;
+}
+
+function addRoom() {
+  const idx = roomOrder.length + 1;
+  const raw = window.prompt("New room slug (letters, numbers, hyphens):", `desk-${idx}`);
+  if (!raw) return;
+  const slug = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
+  if (!slug) return;
+  if (!roomOrder.includes(slug)) roomOrder.push(slug);
+  switchRoom(slug);
+}
+
+function switchRoom(chatId) {
+  if (chatId === activeChatId) return;
+  activeChatId = chatId;
+  clearReplyTarget();
+  renderRoomTabs();
+  renderAllActive();
+  connectWebSocket();
+  syncRoomState(chatId);
+  if (analyticsOpen) fetchAnalytics();
+}
+
+async function clearMarketCache() {
+  const btn = document.getElementById("clearCacheBtn");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/admin/cache/clear", { method: "POST", headers: authHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      updateCachePills(data.cache_stats);
+      btn.textContent = "Cleared!";
+      appendSystemNotice(activeChatId, "Single-flight cache cleared — next ticker asks will fetch upstream.");
+      if (analyticsOpen) fetchAnalytics();
+      setTimeout(() => { btn.textContent = "Clear Cache"; }, 1200);
+    } else {
+      appendSystemNotice(activeChatId, `Cache clear failed (${res.status}).`);
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// --- Data Sync & WebSocket ---
+async function pollHealth() {
+  try {
+    const res = await fetch("/health");
+    if (!res.ok) return;
+    const h = await res.json();
+    const badge = document.getElementById("modeBadge");
+    badge.textContent = (h.mode || "UNKNOWN").toUpperCase();
+    badge.className = "pill " + (h.mode === "live" ? "live" : h.mode === "mock" ? "mock" : "err");
+    if (h.cache_stats) updateCachePills(h.cache_stats);
+  } catch (_) {}
+}
+
+function updateCachePills(s) {
+  if (!s) return;
+  document.getElementById("upstreamPill").textContent = `Upstream: ${s.upstream_calls ?? 0}`;
+  document.getElementById("coalescedPill").textContent = `Coalesced: ${s.coalesced_hits ?? 0}`;
+  document.getElementById("cacheHitPill").textContent = `Cache Hits: ${s.cache_hits ?? 0}`;
+}
+
+async function syncRoomState(chatId = activeChatId) {
+  const room = getRoom(chatId);
+  try {
+    const [outRes, taskRes] = await Promise.all([
+      fetch(`/chats/${encodeURIComponent(chatId)}/outbound?after_seq=${room.lastOutboundSeq}&limit=100`, { headers: authHeaders() }),
+      fetch(`/chats/${encodeURIComponent(chatId)}/tasks`, { headers: authHeaders() }),
+    ]);
+    if (outRes.ok) {
+      const msgs = await outRes.json();
+      let added = false;
+      for (const m of msgs) {
+        if (m.chat_seq > room.lastOutboundSeq) room.lastOutboundSeq = m.chat_seq;
+        if (!room.outboundIds.has(m.id)) {
+          room.outboundIds.add(m.id);
+          room.messages.push({
+            id: m.id,
+            kind: "bot",
+            senderName: "Castle Bot",
+            targetSenderName: m.target_sender_name,
+            seq: m.chat_seq,
+            revision: m.revision,
+            taskId: m.task_id,
+            replyToMessageId: m.reply_to_message_id,
+            text: m.text,
+            timestamp: m.timestamp,
+          });
+          added = true;
+        }
+      }
+      if (added && chatId === activeChatId) renderChat();
+    }
+    if (taskRes.ok) {
+      room.tasks = await taskRes.json();
+      if (chatId === activeChatId) {
+        renderWorkers();
+        renderSwimlanes();
+        ensureSwimlaneTicker();
+      }
+      renderRoomTabs();
+    }
+  } catch (_) {}
+}
+
+function connectWebSocket() {
+  if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  if (ws) {
+    ws.onclose = null;
+    ws.close();
+    ws = null;
+  }
+  const chatIdForSocket = activeChatId;
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const token = window.localStorage.getItem("castle_api_token");
+  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+  const url = `${proto}//${location.host}/ws/${encodeURIComponent(chatIdForSocket)}${qs}`;
+  const wsBadge = document.getElementById("wsBadge");
+  wsBadge.textContent = "WS: connecting";
+  wsBadge.className = "pill";
+
+  const socket = new WebSocket(url);
+  ws = socket;
+  socket.onopen = () => {
+    if (ws !== socket) return;
+    wsBadge.textContent = "WS: live";
+    wsBadge.className = "pill live";
+  };
+  socket.onmessage = (ev) => {
+    if (chatIdForSocket !== activeChatId) return;
+    try {
+      const evt = JSON.parse(ev.data);
+      const room = getRoom(chatIdForSocket);
+      if (!room.seenEventIds.has(evt.id)) {
+        room.seenEventIds.add(evt.id);
+        room.events.push(evt);
+        if (room.events.length > 200) room.events.shift();
+        renderEvents();
+      }
+      if (
+        evt.event_type === "egress_committed" ||
+        evt.event_type === "task_completed" ||
+        evt.event_type === "task_started" ||
+        evt.event_type === "task_amendment_applied" ||
+        evt.event_type === "task_cancelled" ||
+        evt.event_type === "task_failed"
+      ) {
+        syncRoomState(chatIdForSocket);
+        pollHealth();
+        if (analyticsOpen) fetchAnalytics();
+      } else if (
+        analyticsOpen &&
+        (evt.event_type === "mention_gate_skipped" ||
+          evt.event_type === "router_ignored" ||
+          evt.event_type === "debounce_coalesced")
+      ) {
+        fetchAnalytics();
+      }
+    } catch (_) {}
+  };
+  socket.onclose = () => {
+    if (ws !== socket) return;
+    wsBadge.textContent = "WS: reconnecting";
+    wsBadge.className = "pill err";
+    wsReconnectTimer = setTimeout(connectWebSocket, 1500);
+  };
+}
+
+// --- Rendering ---
+function renderAllActive() {
+  renderChat();
+  renderWorkers();
+  renderSwimlanes();
+  renderEvents();
+  ensureSwimlaneTicker();
+}
+
+const SPEAKER_COLORS = {
+  u_alice: "#0a84ff",
+  u_bob: "#bf5af2",
+  u_charlie: "#ff9f0a",
+  u_diana: "#ff375f",
+  u_eli: "#30d158",
+};
+
+function applyInlineMd(escapedLine) {
+  return escapedLine
+    .replace(/`([^`]+)`/g, '<code class="md-code">$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+
+function renderMarkdownSafe(raw) {
+  const safe = esc(raw ?? "");
+  const lines = safe.split(/\r?\n/);
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (/^\|.*\|$/.test(trimmed)) {
+      const tableLines = [];
+      while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
+        tableLines.push(lines[i].trim());
+        i++;
+      }
+      const parseCells = row =>
+        row.slice(1, -1).split("|").map(cell => applyInlineMd(cell.trim()));
+      const isSep = row => /^\|[\s:|-]+\|$/.test(row);
+      let headHtml = "";
+      let bodyStart = 0;
+      if (tableLines.length >= 2 && isSep(tableLines[1])) {
+        const heads = parseCells(tableLines[0]);
+        headHtml = `<thead><tr>${heads.map(h => `<th>${h}</th>`).join("")}</tr></thead>`;
+        bodyStart = 2;
+      }
+      const bodyRows = tableLines.slice(bodyStart).filter(r => !isSep(r)).map(r => {
+        const cells = parseCells(r);
+        return `<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
+      }).join("");
+      out.push(`<div class="md-table-wrap"><table class="md-table">${headHtml}<tbody>${bodyRows}</tbody></table></div>`);
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${applyInlineMd(lines[i].trim().replace(/^[-*]\s+/, ""))}</li>`);
+        i++;
+      }
+      out.push(`<ul class="md-list">${items.join("")}</ul>`);
+      continue;
+    }
+
+    if (/^#{1,3}\s+/.test(trimmed)) {
+      out.push(`<h4>${applyInlineMd(trimmed.replace(/^#{1,3}\s+/, ""))}</h4>`);
+      i++;
+      continue;
+    }
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    out.push(`<p>${applyInlineMd(trimmed)}</p>`);
+    i++;
+  }
+
+  return `<div class="msg-md">${out.join("")}</div>`;
+}
+
+function findMessageEl(msgId) {
+  if (!msgId) return null;
+  return Array.from(document.querySelectorAll("#chatFeed .msg-row"))
+    .find(el => el.dataset.msgId === msgId) || null;
+}
+
+function highlightLinkedMessage(targetId, active) {
+  const row = findMessageEl(targetId);
+  if (!row) return;
+  const bubble = row.querySelector(".msg");
+  if (bubble) bubble.classList.toggle("linked-highlight", Boolean(active));
+}
+
+function jumpToMessage(targetId) {
+  const row = findMessageEl(targetId);
+  if (!row) return;
+  row.scrollIntoView({ behavior: "smooth", block: "center" });
+  const bubble = row.querySelector(".msg");
+  if (!bubble) return;
+  bubble.classList.remove("jump-pulse");
+  void bubble.offsetWidth;
+  bubble.classList.add("jump-pulse");
+  setTimeout(() => bubble.classList.remove("jump-pulse"), 1500);
+}
+
+function renderReplyQuote(room, m) {
+  if (!m.replyToMessageId) return "";
+  const parent = room.messages.find(x => x.id === m.replyToMessageId);
+  const label = parent
+    ? (() => {
+        const raw = String(parent.text || "").replace(/\s+/g, " ").trim();
+        const snip = raw.length > 72 ? raw.slice(0, 72) + "…" : raw;
+        return `↩ ${parent.senderName}: "${snip}"`;
+      })()
+    : `↩ @${m.targetSenderName || "message"}`;
+  const cls = m.kind === "user" ? "reply-quote user-reply" : "reply-quote";
+  const rid = esc(m.replyToMessageId);
+  return `<button type="button" class="${cls}" onclick="jumpToMessage('${rid}')" onmouseenter="highlightLinkedMessage('${rid}', true)" onmouseleave="highlightLinkedMessage('${rid}', false)" title="${esc(label)}">${esc(label)}</button>`;
+}
+
+function renderChat() {
+  const room = getRoom(activeChatId);
+  const feed = document.getElementById("chatFeed");
+  const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60;
+
+  feed.innerHTML = room.messages.map(m => {
+    if (m.kind === "sys") {
+      return `<div class="msg-row sys" data-msg-id="${esc(m.id)}"><div class="msg sys">${esc(m.text)}</div></div>`;
+    }
+    const quoteHtml = renderReplyQuote(room, m);
+    if (m.kind === "user") {
+      const rep = m.replyToMessageId ? `<span class="msg-reply-tag">reply</span> ` : "";
+      const initial = esc((m.senderName || "U").charAt(0).toUpperCase());
+      const bg = SPEAKER_COLORS[m.senderId] || "#0a84ff";
+      return `
+        <div class="msg-row user" data-msg-id="${esc(m.id)}">
+          <div class="msg-caption">
+            <span>${esc(m.senderName)} · ${esc(formatTime(m.timestamp))}</span>
+            <span class="msg-avatar" style="background:${bg};">${initial}</span>
+          </div>
+          ${quoteHtml}
+          <div class="msg user">
+            <div class="msg-body">${rep}${esc(m.text)}</div>
+          </div>
+        </div>
+      `;
+    }
+    const hoverAttrs = m.replyToMessageId
+      ? ` onmouseenter="highlightLinkedMessage('${esc(m.replyToMessageId)}', true)" onmouseleave="highlightLinkedMessage('${esc(m.replyToMessageId)}', false)"`
+      : "";
+    return `
+      <div class="msg-row bot" data-msg-id="${esc(m.id)}">
+        <div class="msg-caption">
+          <span class="msg-avatar" style="background:#30d158;color:#05200e;">C</span>
+          <span><strong style="color:#e5e5ea;">${esc(m.senderName)}</strong> · → @${esc(m.targetSenderName)}</span>
+          <span class="bot-pill">seq #${esc(m.seq)}</span>
+          <span class="bot-pill">rev ${esc(m.revision)}</span>
+          <button class="reply-chip" type="button" onclick="replyToOutbound('${esc(m.id)}')">Reply</button>
+        </div>
+        ${quoteHtml}
+        <div class="msg bot"${hoverAttrs}>
+          ${renderMarkdownSafe(m.text)}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("msgCountLabel").textContent = `${room.messages.length} messages`;
+  if (nearBottom) feed.scrollTop = feed.scrollHeight;
+}
+
+function computeSpeedup(tasks, nowMs) {
+  if (!tasks || tasks.length === 0) return { ratio: null, busyMs: 0 };
+  const intervals = [];
+  let sumDur = 0;
+  for (const t of tasks) {
+    const start = Date.parse(t.created_at);
+    if (Number.isNaN(start)) continue;
+    const rawEnd = isTerminalStatus(t.status) ? Date.parse(t.updated_at) : nowMs;
+    const end = Math.max(start + 1, Number.isNaN(rawEnd) ? nowMs : rawEnd);
+    sumDur += (end - start);
+    intervals.push([start, end]);
+  }
+  if (intervals.length === 0) return { ratio: null, busyMs: 0 };
+  intervals.sort((a, b) => a[0] - b[0]);
+  const merged = [intervals[0]];
+  for (let i = 1; i < intervals.length; i++) {
+    const prev = merged[merged.length - 1];
+    const cur = intervals[i];
+    if (cur[0] <= prev[1]) {
+      prev[1] = Math.max(prev[1], cur[1]);
+    } else {
+      merged.push(cur);
+    }
+  }
+  const busyMs = merged.reduce((acc, iv) => acc + (iv[1] - iv[0]), 0);
+  if (busyMs <= 0) return { ratio: 1.0, busyMs: 0 };
+  return { ratio: sumDur / busyMs, busyMs };
+}
+
+function renderSwimlanes() {
+  const room = getRoom(activeChatId);
+  const nowMs = Date.now();
+  const visible = room.tasks.slice(-10);
+  const container = document.getElementById("ganttContainer");
+  const { ratio } = computeSpeedup(room.tasks, nowMs);
+
+  const speedupEl = document.getElementById("speedupBadge");
+  if (ratio === null) {
+    speedupEl.textContent = "Speedup: —";
+  } else {
+    speedupEl.textContent = `Speedup: ${ratio.toFixed(2)}x`;
+  }
+
+  if (visible.length === 0) {
+    document.getElementById("swimlaneSpanLabel").textContent = "span 0.00s";
+    container.innerHTML = `<div class="gantt-empty">No tasks in this room yet. Trigger a scenario or start traffic.</div>`;
+    return;
+  }
+
+  const parsed = visible.map(t => {
+    const start = Date.parse(t.created_at) || nowMs;
+    const end = isTerminalStatus(t.status) ? (Date.parse(t.updated_at) || nowMs) : nowMs;
+    return { t, start, end: Math.max(start + 20, end) };
+  });
+
+  const minStart = Math.min(...parsed.map(p => p.start));
+  const maxEnd = Math.max(...parsed.map(p => p.end), minStart + 1000);
+  const totalSpan = maxEnd - minStart;
+  document.getElementById("swimlaneSpanLabel").textContent = `window ${(totalSpan / 1000).toFixed(2)}s`;
+
+  container.innerHTML = parsed.map(({ t, start, end }) => {
+    const leftPct = ((start - minStart) / totalSpan) * 100;
+    const widthPct = Math.max(1.5, ((end - start) / totalSpan) * 100);
+    const durSec = ((end - start) / 1000).toFixed(2);
+    const syms = (t.tickers && t.tickers.length) ? t.tickers.slice(0, 2).join("/") : "task";
+    return `
+      <div class="gantt-row" title="${esc(t.topic)} (${esc(t.status)}, rev ${esc(t.revision)})">
+        <div class="gantt-label">${esc(t.owner_name)} · ${esc(syms)}</div>
+        <div class="gantt-track">
+          <div class="gantt-bar ${esc(t.status)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;"></div>
+        </div>
+        <div class="gantt-dur">${durSec}s</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function ensureSwimlaneTicker() {
+  const room = getRoom(activeChatId);
+  const anyActive = room.tasks.some(t => !isTerminalStatus(t.status));
+  if (anyActive && !swimlaneTimer) {
+    swimlaneTimer = setInterval(() => {
+      renderSwimlanes();
+    }, 120);
+  } else if (!anyActive && swimlaneTimer) {
+    clearInterval(swimlaneTimer);
+    swimlaneTimer = null;
+  }
+}
+
+function renderWorkers() {
+  const room = getRoom(activeChatId);
+  const tasks = [...room.tasks].reverse();
+  const activeCount = tasks.filter(t => !isTerminalStatus(t.status)).length;
+  document.getElementById("tasksPill").textContent = `Tasks: ${tasks.length}`;
+  document.getElementById("workerCountLabel").textContent = `${tasks.length} workers`;
+  document.getElementById("activeCountLabel").textContent = `${activeCount} active`;
+
+  const grid = document.getElementById("workersGrid");
+  if (tasks.length === 0) {
+    grid.innerHTML = `<div style="color:var(--muted);font-size:11px;">No tasks yet.</div>`;
+    return;
+  }
+
+  grid.innerHTML = tasks.slice(0, 16).map(t => {
+    const active = !isTerminalStatus(t.status);
+    const [s1, s2] = pickFreshTickers(2, t.tickers || []);
+    const tickerTags = (t.tickers || []).map(sym => `<span class="ticker-tag">${esc(sym)}</span>`).join("");
+    const depsTag = (t.depends_on && t.depends_on.length)
+      ? `<span class="pill" style="padding:0 5px;font-size:10px;">deps: ${t.depends_on.length}</span>` : "";
+
+    let actionsHtml = "";
+    if (active) {
+      actionsHtml = `
+        <div class="wc-actions">
+          <button class="btn sm" type="button" onclick="workerAction('${esc(t.task_id)}','add')">+ Add ${esc(s1)}</button>
+          <button class="btn sm warn" type="button" onclick="workerAction('${esc(t.task_id)}','pivot')">Pivot → ${esc(s2)}</button>
+          <button class="btn sm danger" type="button" onclick="workerAction('${esc(t.task_id)}','cancel')">Cancel</button>
+          <button class="btn sm" type="button" title="Send cancel from a different user to test ownership guard" onclick="workerAction('${esc(t.task_id)}','spoof')">Spoof Cancel</button>
+        </div>
+      `;
+    } else if (t.status === "COMPLETED") {
+      actionsHtml = `
+        <div class="wc-actions">
+          <button class="btn sm" type="button" onclick="workerAction('${esc(t.task_id)}','extend')">Reply / Extend</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="worker-card ${active ? "active" : ""}">
+        <div class="wc-top">
+          <span class="wc-owner">${esc(t.owner_name)} · <span style="color:var(--muted);font-weight:400;">rev ${esc(t.revision)}</span></span>
+          <span class="status-badge st-${esc(t.status)}">${esc(t.status)}</span>
+        </div>
+        <div class="wc-meta">${tickerTags}${depsTag}</div>
+        <div class="wc-topic" title="${esc(t.topic)}">${esc(t.topic || t.summary || t.task_id)}</div>
+        ${actionsHtml}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderEvents() {
+  const room = getRoom(activeChatId);
+  const list = document.getElementById("eventsList");
+  const evts = [...room.events].reverse().slice(0, 80);
+  document.getElementById("eventCountLabel").textContent = `${room.events.length} events`;
+
+  list.innerHTML = evts.map(e => {
+    const et = e.event_type || "";
+    let cls = "info";
+    if (et === "mention_gate_skipped" || et === "router_ignored") cls = "gate";
+    else if (et.includes("completed") || et.includes("committed")) cls = "good";
+    else if (et.includes("amend") || et.includes("stale") || et.includes("bump")) cls = "warn";
+    else if (et.includes("fail") || et.includes("cancel") || et.includes("error") || et.includes("reject")) cls = "bad";
+    const summary = formatPayload(e.payload);
+    return `
+      <div class="evt-row ${cls}">
+        <span class="evt-seq">#${esc(e.seq)}</span>
+        <span class="evt-type" title="${esc(et)}">${esc(et)}</span>
+        <span class="evt-detail" title="${esc(summary)}">${esc(summary)}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function formatPayload(p) {
+  if (!p || typeof p !== "object") return "";
+  const parts = [];
+  for (const [k, v] of Object.entries(p)) {
+    if (v === null || v === undefined || v === "") continue;
+    const val = Array.isArray(v) ? v.join(",") : (typeof v === "object" ? JSON.stringify(v) : String(v));
+    parts.push(`${k}=${val}`);
+  }
+  return parts.join(" · ");
+}
+
+function formatTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+document.getElementById("chatInput").addEventListener("input", syncMentionPillState);
+document.getElementById("clearCacheBtn").addEventListener("click", clearMarketCache);
+document.getElementById("analyticsToggleBtn").addEventListener("click", () => toggleAnalytics());
+document.getElementById("analyticsScope").addEventListener("change", () => fetchAnalytics());
+document.getElementById("trafficBtn").addEventListener("click", toggleTraffic);
+document.getElementById("trafficPace").addEventListener("change", () => {
+  if (trafficTimer) startTraffic();
+  else updateTrafficBadge();
+});
+
+renderRoomTabs();
+pollHealth();
+syncRoomState(activeChatId);
+connectWebSocket();
+setInterval(() => {
+  pollHealth();
+  syncRoomState(activeChatId);
+  if (analyticsOpen) fetchAnalytics();
+}, 2000);
+</script>
+</body>
+</html>
