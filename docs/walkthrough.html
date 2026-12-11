@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Castle Option 4: Concurrent Group-Chat Agent Orchestrator Walkthrough</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #171e2c;
+    --border: #263145;
+    --text: #e6edf3;
+    --muted: #9fb0c7;
+    --blue: #58a6ff;
+    --purple: #bc8cff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --teal: #2dd4bf;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: #e2ecf8;
+    overflow-wrap: break-word;
+  }
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 24px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* Hero & Navigation */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: linear-gradient(135deg, rgba(88, 166, 255, 0.1), rgba(188, 140, 255, 0.06));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .hero-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: rgba(88, 166, 255, 0.14);
+    border: 1px solid rgba(88, 166, 255, 0.35);
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-bottom: 8px;
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: 24px;
+    letter-spacing: -0.01em;
+  }
+  .section a, .card a {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .section a:hover, .card a:hover {
+    color: #8cc4ff;
+  }
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .action-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .action-btn:hover {
+    border-color: var(--blue);
+    background: #1d2638;
+  }
+  .action-btn.primary {
+    background: #1f6feb;
+    border-color: #388bfd;
+    color: #fff;
+  }
+  .action-btn.primary:hover {
+    background: #388bfd;
+  }
+  .nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(38, 49, 69, 0.85);
+  }
+  .nav-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .nav-pill {
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 11px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .nav-pill:hover {
+    color: var(--text);
+    border-color: var(--blue);
+  }
+  .nav-pill.active {
+    color: #fff;
+    background: rgba(88, 166, 255, 0.2);
+    border-color: var(--blue);
+  }
+  .slide-controls {
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .slide-counter {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    min-width: 48px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Slide Mode */
+  body.slide-mode .page {
+    padding-top: 16px;
+    min-height: 100vh;
+  }
+  body.slide-mode .hero {
+    padding: 14px 20px;
+    gap: 10px;
+  }
+  body.slide-mode .hero-tag {
+    display: none;
+  }
+  body.slide-mode .hero h1 {
+    font-size: 18px;
+    margin: 0;
+  }
+  body.slide-mode .slide-controls {
+    display: inline-flex;
+  }
+  body.slide-mode .section {
+    display: none;
+    padding: 22px 26px;
+    gap: 18px;
+  }
+  body.slide-mode .section.active-slide {
+    display: flex;
+  }
+
+  /* Sections */
+  .section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 11px;
+    break-after: avoid;
+  }
+  .sec-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .sec-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    background: rgba(88, 166, 255, 0.16);
+    color: var(--blue);
+    border: 1px solid rgba(88, 166, 255, 0.35);
+    flex-shrink: 0;
+  }
+  .sec-sub {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Diagrams */
+  .svg-wrap {
+    width: 100%;
+    overflow-x: auto;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    break-inside: avoid;
+  }
+  .svg-wrap svg {
+    width: 100%;
+    min-width: 780px;
+    height: auto;
+    display: block;
+  }
+
+  /* Grids & Cards */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .pipeline-3 {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .pipe-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--amber);
+    font-size: 20px;
+    font-weight: 700;
+    user-select: none;
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    break-inside: avoid;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card h3 {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+  .card p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .card ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 13.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .card li strong, .card p strong {
+    color: var(--text);
+  }
+  .kv-line {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .kv-line strong {
+    color: var(--text);
+  }
+
+  .badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .b-blue { background: rgba(88, 166, 255, 0.15); color: var(--blue); border: 1px solid rgba(88, 166, 255, 0.35); }
+  .b-purple { background: rgba(188, 140, 255, 0.15); color: var(--purple); border: 1px solid rgba(188, 140, 255, 0.35); }
+  .b-green { background: rgba(63, 185, 80, 0.15); color: var(--green); border: 1px solid rgba(63, 185, 80, 0.35); }
+  .b-amber { background: rgba(210, 153, 34, 0.15); color: var(--amber); border: 1px solid rgba(210, 153, 34, 0.35); }
+  .b-red { background: rgba(248, 81, 73, 0.15); color: var(--red); border: 1px solid rgba(248, 81, 73, 0.35); }
+  .b-teal { background: rgba(45, 212, 191, 0.15); color: var(--teal); border: 1px solid rgba(45, 212, 191, 0.35); }
+
+  /* Compact Tables */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    break-inside: avoid;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.2px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--panel-2);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  td {
+    color: var(--muted);
+  }
+  td strong {
+    color: var(--text);
+  }
+  .delta-good {
+    color: var(--green);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Category Pills & Demo Steps */
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(88, 166, 255, 0.12);
+    color: #c2deff;
+    border: 1px solid rgba(88, 166, 255, 0.3);
+  }
+  .demo-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .demo-step {
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 10px;
+    align-items: baseline;
+    font-size: 13px;
+    padding: 7px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+  }
+  .demo-btn-tag {
+    font-weight: 700;
+    color: var(--teal);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 960px) {
+    .grid-2, .grid-3, .pipeline-3 {
+      grid-template-columns: 1fr;
+    }
+    .pipe-arrow {
+      transform: rotate(90deg);
+    }
+    .demo-step {
+      grid-template-columns: 1fr;
+      gap: 3px;
+    }
+  }
+  @page {
+    margin: 0;
+  }
+  @media print {
+    html, body {
+      background: var(--bg);
+      font-size: 12px;
+    }
+    .hero-actions, .nav-bar, .slide-controls {
+      display: none !important;
+    }
+    body.slide-mode .hero-tag {
+      display: inline-block !important;
+    }
+    body.slide-mode .section {
+      display: flex !important;
+      padding: 16px 18px;
+    }
+    .page {
+      max-width: none;
+      padding: 10mm;
+      gap: 14px;
+    }
+    .svg-wrap svg {
+      min-width: 0;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Hero Header -->
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <span class="hero-tag">Castle Take-Home · Option 4 · Architecture Walkthrough</span>
+        <h1>Concurrent Group-Chat Agent Orchestrator</h1>
+      </div>
+      <div class="hero-actions">
+        <button id="slideModeBtn" class="action-btn primary" type="button" onclick="toggleSlideMode()" title="Shortcut: press S (navigate with ← / → or 1-6)">Slide Mode (S)</button>
+        <button class="action-btn" type="button" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+    <nav class="nav-bar" aria-label="Section navigation">
+      <div class="nav-pills">
+        <a class="nav-pill" data-slide="0" href="#sec-1" onclick="handleNavClick(event, 0)">1. Problems &amp; Assumptions</a>
+        <a class="nav-pill" data-slide="1" href="#sec-2" onclick="handleNavClick(event, 1)">2. Router vs. Workers</a>
+        <a class="nav-pill" data-slide="2" href="#sec-3" onclick="handleNavClick(event, 2)">3. Edits &amp; Single-Flight</a>
+        <a class="nav-pill" data-slide="3" href="#sec-4" onclick="handleNavClick(event, 3)">4. Exit Gate &amp; Fencing</a>
+        <a class="nav-pill" data-slide="4" href="#sec-5" onclick="handleNavClick(event, 4)">5. Proof &amp; Live Demo</a>
+        <a class="nav-pill" data-slide="5" href="#sec-6" onclick="handleNavClick(event, 5)">6. Trade-Offs</a>
+      </div>
+      <div class="slide-controls">
+        <button class="action-btn" type="button" onclick="stepSlide(-1)" aria-label="Previous slide">← Prev</button>
+        <span id="slideCounter" class="slide-counter">1 / 6</span>
+        <button class="action-btn" type="button" onclick="stepSlide(1)" aria-label="Next slide">Next →</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- 1. Problem Breakdown & Core Assumptions -->
+  <section class="section" id="sec-1">
+    <div class="sec-head">
+      <h2 class="sec-title"><span class="sec-num">1</span> Problem Breakdown &amp; Core Assumptions</h2>
+      <span class="sec-sub">Four concurrency problems in a busy group chat and the assumptions behind each solution</span>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-top"><h3>1. Head-of-Line Blocking</h3><span class="badge b-amber">Delivery</span></div>
+        <div class="kv-line"><strong>Problem:</strong> A serial queue stalls a 2-second price check behind a 12-second multi-ticker deep dive.</div>
+        <div class="kv-line"><strong>Assumption:</strong> Readers expect fast, context-linked answers rather than strict FIFO across unrelated questions.</div>
+        <div class="kv-line"><strong>Solution:</strong> Run tasks concurrently and post out-of-order via <code>reply_to</code> + <code>@user</code>, waiting only on explicit <code>depends_on</code>.</div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>2. Room Chatter &amp; Coordinator Bloat</h3><span class="badge b-blue">Ingress</span></div>
+        <div class="kv-line"><strong>Problem:</strong> Most traffic is human banter, and routing raw market JSON through one central agent bloats latency and context. (See <a href="https://www.primeintellect.ai/blog/on-the-nature-of-the-swarm" target="_blank" rel="noopener noreferrer">On the Nature of the Swarm</a>.)</div>
+        <div class="kv-line"><strong>Assumption:</strong> Users tag <code>@castle</code> when addressing the bot, while surrounding human chat still carries useful context.</div>
+        <div class="kv-line"><strong>Solution:</strong> Pre-LLM <code>@castle</code> gate (<code>0</code> LLM cost on chatter), <code>N=12</code> sliding chat window, and thin <code>TaskHandle</code> routing.</div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>3. Mid-Flight Course Corrections</h3><span class="badge b-purple">State</span></div>
+        <div class="kv-line"><strong>Problem:</strong> Users add tickers, reverse course (<code>"scratch NVDA, check TSLA"</code>), or cancel while calls are already in flight.</div>
+        <div class="kv-line"><strong>Assumption:</strong> Users want one reply matching their latest intent, and only the person who started a task should be able to scrap or redirect it.</div>
+        <div class="kv-line"><strong>Solution:</strong> Monotonic <code>revision</code> fencing drops superseded drafts at exit; owner-only guards protect <code>PIVOT</code> and <code>CANCEL</code>.</div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>4. Overlapping Market Bursts</h3><span class="badge b-green">Tools</span></div>
+        <div class="kv-line"><strong>Problem:</strong> Teammates in an investing chat routinely query the same ticker during market moves.</div>
+        <div class="kv-line"><strong>Assumption:</strong> Live quotes, daily bars, news, and completed peer queries are read-only, idempotent operations.</div>
+        <div class="kv-line"><strong>Solution:</strong> Coalesce identical in-flight fetches behind <code>asyncio.shield</code> with a uniform <code>1m</code> (<code>60s</code>) market cache TTL.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Architecture: Thin Router vs. Isolated Workers -->
+  <section class="section" id="sec-2">
+    <div class="sec-head">
+      <h2 class="sec-title"><span class="sec-num">2</span> Architecture: Thin Router vs. Isolated Workers</h2>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--blue)"></i>Ingress &amp; Router</span>
+        <span><i class="dot" style="background:var(--purple)"></i>Isolated Workers</span>
+        <span><i class="dot" style="background:var(--green)"></i>Shared Market Tools</span>
+        <span><i class="dot" style="background:var(--amber)"></i>Exit Gate &amp; Stream</span>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg viewBox="0 0 1120 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Concurrent Orchestrator Four-Lane Architecture Diagram">
+        <defs>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/>
+          </marker>
+          <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bc8cff"/>
+          </marker>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/>
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/>
+          </marker>
+        </defs>
+
+        <!-- Overhead Worker -> Exit Gate Bridge (cleanly above Lane 3) -->
+        <path d="M 560 174 L 578 174 L 578 16 L 851 16 L 851 118 L 870 118" fill="none" stroke="#d29922" stroke-width="1.7" marker-end="url(#arr-amber)"/>
+        <rect x="652" y="4" width="134" height="22" rx="6" fill="#271e12" stroke="#d29922" stroke-width="1"/>
+        <text x="719" y="18.5" text-anchor="middle" fill="#f2cc60" font-size="10.2" font-weight="700">draft ready (rev N)</text>
+
+        <!-- Lane 1: Ingress -->
+        <rect x="10" y="32" width="268" height="356" rx="10" fill="#101827" stroke="#25406b" stroke-width="1.2"/>
+        <text x="22" y="54" fill="#58a6ff" font-size="11.2" font-weight="700">1. INGRESS &amp; ROUTING</text>
+
+        <rect x="22" y="68" width="244" height="76" rx="8" fill="#182235" stroke="#58a6ff" stroke-width="1.2"/>
+        <text x="34" y="88" fill="#e6edf3" font-size="12.2" font-weight="700">@castle Mention Gate</text>
+        <text x="34" y="105" fill="#9fb0c7" font-size="10.5">Saves all chat in N=12 window</text>
+        <rect x="32" y="114" width="224" height="21" rx="5" fill="#11261e" stroke="#2ea043" stroke-width="0.9"/>
+        <text x="144" y="128" text-anchor="middle" fill="#7ee787" font-size="10" font-weight="700">No @castle → skip here (0 LLM calls)</text>
+
+        <rect x="22" y="164" width="244" height="66" rx="8" fill="#182235" stroke="#58a6ff" stroke-width="1.2"/>
+        <text x="34" y="184" fill="#e6edf3" font-size="12.2" font-weight="700">500ms Debounce + Room Lock</text>
+        <text x="34" y="201" fill="#9fb0c7" font-size="10.5">Merges rapid lines per sender;</text>
+        <text x="34" y="216" fill="#9fb0c7" font-size="10.5">locks routing only (workers parallel)</text>
+
+        <rect x="22" y="250" width="244" height="124" rx="8" fill="#182235" stroke="#58a6ff" stroke-width="1.2"/>
+        <text x="34" y="270" fill="#e6edf3" font-size="12.2" font-weight="700">Thin Router (Haiku 5.5)</text>
+        <text x="34" y="287" fill="#9fb0c7" font-size="10.5">N=12 chat + ≤20 TaskHandles</text>
+        <text x="34" y="302" fill="#9fb0c7" font-size="10.5">(compact metadata, 0 raw tool JSON)</text>
+        <text x="34" y="322" fill="#58a6ff" font-size="10.2" font-weight="700">NEW | AMEND | EXTEND | CANCEL</text>
+        <rect x="32" y="334" width="224" height="28" rx="5" fill="#142329" stroke="#2dd4bf" stroke-width="0.9"/>
+        <text x="144" y="352" text-anchor="middle" fill="#7ce8db" font-size="10" font-weight="700">DIRECT_REPLY | IGNORE → 0 workers</text>
+
+        <!-- Lane 2: Workers -->
+        <rect x="296" y="32" width="276" height="356" rx="10" fill="#161224" stroke="#46316e" stroke-width="1.2"/>
+        <text x="308" y="54" fill="#bc8cff" font-size="11.2" font-weight="700">2. ISOLATED TASK WORKERS</text>
+
+        <rect x="308" y="68" width="252" height="62" rx="8" fill="#201934" stroke="#bc8cff" stroke-width="1.2"/>
+        <text x="320" y="88" fill="#e6edf3" font-size="12.2" font-weight="700">Slot Caps (4 Room → 16 Global)</text>
+        <text x="320" y="105" fill="#9fb0c7" font-size="10.5">Claims room slot first so one flooded</text>
+        <text x="320" y="120" fill="#9fb0c7" font-size="10.5">chat never starves quieter rooms</text>
+
+        <rect x="308" y="148" width="252" height="114" rx="8" fill="#201934" stroke="#bc8cff" stroke-width="1.2"/>
+        <text x="320" y="168" fill="#e6edf3" font-size="12.2" font-weight="700">Per-Task Workers (Sonnet 5.5)</text>
+        <text x="320" y="185" fill="#9fb0c7" font-size="10.5">Isolated history · max 6 turns / rev</text>
+        <text x="320" y="202" fill="#9fb0c7" font-size="10.5">• ADDITIVE: keeps data, pulls delta</text>
+        <text x="320" y="218" fill="#9fb0c7" font-size="10.5">• PIVOT: aborts wait &amp; resets context</text>
+        <rect x="318" y="229" width="232" height="23" rx="5" fill="#2b171b" stroke="#f85149" stroke-width="0.9"/>
+        <text x="434" y="244" text-anchor="middle" fill="#ff9d98" font-size="10" font-weight="700">Owner guard on PIVOT &amp; CANCEL</text>
+
+        <rect x="308" y="282" width="252" height="92" rx="8" fill="#201934" stroke="#bc8cff" stroke-width="1.2"/>
+        <text x="320" y="302" fill="#e6edf3" font-size="12.2" font-weight="700">Warm Peer Directory (300s TTL)</text>
+        <text x="320" y="319" fill="#9fb0c7" font-size="10.5">Retains ≤50 finished tasks / room</text>
+        <text x="320" y="336" fill="#9fb0c7" font-size="10.5">• Instant EXTEND on follow-up replies</text>
+        <text x="320" y="352" fill="#9fb0c7" font-size="10.5">• Shares COMPLETED synthesis only</text>
+
+        <!-- Lane 3: Tools -->
+        <rect x="590" y="32" width="252" height="356" rx="10" fill="#0f1b17" stroke="#235737" stroke-width="1.2"/>
+        <text x="602" y="54" fill="#3fb950" font-size="11.2" font-weight="700">3. SHARED MARKET TOOLS</text>
+
+        <rect x="602" y="68" width="228" height="72" rx="8" fill="#13261f" stroke="#3fb950" stroke-width="1.2"/>
+        <text x="614" y="88" fill="#e6edf3" font-size="12.2" font-weight="700">Read-Only Tool Registry</text>
+        <text x="614" y="105" fill="#9fb0c7" font-size="10.5">Bounded windows (2..365d, 1..10 news)</text>
+        <text x="614" y="121" fill="#9fb0c7" font-size="10.5">10s timeout · max 4 live calls</text>
+
+        <rect x="602" y="160" width="228" height="114" rx="8" fill="#13261f" stroke="#3fb950" stroke-width="1.2"/>
+        <text x="614" y="180" fill="#e6edf3" font-size="12.2" font-weight="700">Single-Flight Cache</text>
+        <text x="614" y="197" fill="#3fb950" font-size="10.5" font-weight="700">asyncio.shield + 512-entry LRU</text>
+        <text x="614" y="215" fill="#9fb0c7" font-size="10.3">• Uniform 1m (60s) market cache TTL</text>
+        <text x="614" y="232" fill="#9fb0c7" font-size="10.3">• Merges concurrent identical asks</text>
+        <text x="614" y="249" fill="#9fb0c7" font-size="10.3">• 1 cancel never aborts peer waiters</text>
+
+        <rect x="602" y="294" width="228" height="80" rx="8" fill="#13261f" stroke="#3fb950" stroke-width="1.2"/>
+        <text x="614" y="314" fill="#e6edf3" font-size="12.2" font-weight="700">Massive Market REST Client</text>
+        <text x="614" y="332" fill="#9fb0c7" font-size="10.5">Bearer auth · 429/5xx backoff</text>
+        <text x="614" y="349" fill="#9fb0c7" font-size="10.5">Retry-After cap · key-safe errors</text>
+
+        <!-- Lane 4: Egress -->
+        <rect x="860" y="32" width="250" height="356" rx="10" fill="#1c160e" stroke="#634818" stroke-width="1.2"/>
+        <text x="872" y="54" fill="#d29922" font-size="11.2" font-weight="700">4. EXIT GATE &amp; LIVE STREAM</text>
+
+        <rect x="872" y="68" width="226" height="116" rx="8" fill="#271e12" stroke="#d29922" stroke-width="1.2"/>
+        <text x="884" y="88" fill="#e6edf3" font-size="12.2" font-weight="700">Exit Gate (EgressSequencer)</text>
+        <text x="884" y="105" fill="#d29922" font-size="10.5" font-weight="700">Revision Fence + Causal Wait</text>
+        <text x="884" y="123" fill="#9fb0c7" font-size="10.3">• Frees slots before depends_on wait</text>
+        <text x="884" y="140" fill="#9fb0c7" font-size="10.3">• Checks rev == latest_rev under lock</text>
+        <text x="884" y="157" fill="#9fb0c7" font-size="10.3">• Drops stale / cancelled drafts</text>
+        <text x="884" y="173" fill="#9fb0c7" font-size="10.3">• Final check for last-ms edits</text>
+
+        <rect x="872" y="204" width="226" height="72" rx="8" fill="#271e12" stroke="#d29922" stroke-width="1.2"/>
+        <text x="884" y="224" fill="#e6edf3" font-size="12.2" font-weight="700">Ordered Outbound Replies</text>
+        <text x="884" y="242" fill="#9fb0c7" font-size="10.5">Monotonic chat_seq · reply_to + @user</text>
+        <text x="884" y="258" fill="#9fb0c7" font-size="10.5">Feeds back into N=12 router window</text>
+
+        <rect x="872" y="294" width="226" height="80" rx="8" fill="#17202c" stroke="#2dd4bf" stroke-width="1.2"/>
+        <text x="884" y="314" fill="#2dd4bf" font-size="12.2" font-weight="700">Synchronous EventBus &amp; WS</text>
+        <text x="884" y="332" fill="#9fb0c7" font-size="10.5">Streams all 4 lanes live to UI</text>
+        <text x="884" y="349" fill="#9fb0c7" font-size="10.5">&amp; GET /analytics without blocking</text>
+
+        <!-- Clean Intra-Lane & Inter-Lane Connectors -->
+        <line x1="144" y1="144" x2="144" y2="162" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+        <line x1="144" y1="230" x2="144" y2="248" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+        <path d="M 266 312 L 287 312 L 287 195 L 306 195" fill="none" stroke="#58a6ff" stroke-width="1.7" marker-end="url(#arr-blue)"/>
+
+        <line x1="434" y1="130" x2="434" y2="146" stroke="#bc8cff" stroke-width="1.6" marker-end="url(#arr-purple)"/>
+        <line x1="434" y1="262" x2="434" y2="280" stroke="#bc8cff" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+
+        <path d="M 560 198 L 581 198 L 581 100 L 600 100" fill="none" stroke="#bc8cff" stroke-width="1.6" marker-end="url(#arr-purple)"/>
+        <line x1="716" y1="140" x2="716" y2="158" stroke="#3fb950" stroke-width="1.6" marker-end="url(#arr-green)"/>
+        <line x1="716" y1="274" x2="716" y2="292" stroke="#3fb950" stroke-width="1.6" marker-end="url(#arr-green)"/>
+
+        <!-- Peer query tool path in clean alley x=581 -->
+        <path d="M 602 122 L 584 122 L 584 328 L 562 328" fill="none" stroke="#3fb950" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-green)"/>
+
+        <line x1="985" y1="184" x2="985" y2="202" stroke="#d29922" stroke-width="1.6" marker-end="url(#arr-amber)"/>
+      </svg>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-top"><h3>Two-Tier Router Context</h3><span class="badge b-blue">Ingress</span></div>
+        <ul>
+          <li><code>N=12</code> recent messages resolve pronouns and recent ticker mentions.</li>
+          <li>Up to <code>20</code> compact <code>TaskHandle</code>s link older <code>reply_to</code> threads with zero raw JSON.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>Noisy-Neighbor Isolation</h3><span class="badge b-purple">Fairness</span></div>
+        <ul>
+          <li><code>4</code>-slot per-room cap checked <strong>before</strong> the <code>16</code>-slot global pool.</li>
+          <li>Bot replies feed back into <code>N=12</code> so <code>"@castle yes please"</code> resolves cleanly.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>5-Minute Warm Specialists</h3><span class="badge b-teal">Reuse</span></div>
+        <ul>
+          <li>Finished workers stay warm for <code>300s</code> (up to <code>50</code>/room) for instant follow-ups.</li>
+          <li>Peer Q&amp;A reads <code>COMPLETED</code> tasks only and runs inside the caller's slot.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Mid-Flight Course Corrections & Shielded Coalescing -->
+  <section class="section" id="sec-3">
+    <div class="sec-head">
+      <h2 class="sec-title"><span class="sec-num">3</span> Mid-Flight Edits (Additive vs. Pivot) &amp; Shielded Coalescing</h2>
+      <span class="sec-sub">Preserving valid work on additions while isolating cancellations across shared market calls</span>
+    </div>
+
+    <div class="svg-wrap">
+      <svg viewBox="0 0 1120 272" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mid-flight additive and pivot sequence diagram">
+        <defs>
+          <marker id="m-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/>
+          </marker>
+          <marker id="m-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/>
+          </marker>
+          <marker id="m-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/>
+          </marker>
+          <marker id="m-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f85149"/>
+          </marker>
+          <marker id="m-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bc8cff"/>
+          </marker>
+        </defs>
+
+        <!-- Track A: ADDITIVE -->
+        <rect x="12" y="12" width="1096" height="118" rx="9" fill="#121826" stroke="#26344d"/>
+        <text x="26" y="34" fill="#58a6ff" font-size="11.8" font-weight="700">A. ADDITIVE AMEND ("@castle also add AVGO"): keeps fetched data, fences stale rev 1 draft</text>
+
+        <rect x="26" y="48" width="212" height="62" rx="7" fill="#182338" stroke="#58a6ff"/>
+        <text x="38" y="68" fill="#e6edf3" font-size="11.8" font-weight="700">1. rev 1 Draft in Flight</text>
+        <text x="38" y="85" fill="#9fb0c7" font-size="10.4">Worker fetched NVDA + AMD</text>
+        <text x="38" y="100" fill="#9fb0c7" font-size="10.4">and is drafting rev 1 answer</text>
+
+        <rect x="270" y="48" width="232" height="62" rx="7" fill="#291f11" stroke="#d29922"/>
+        <text x="282" y="68" fill="#f2cc60" font-size="11.8" font-weight="700">2. Fence Bumps to rev 2</text>
+        <text x="282" y="85" fill="#cbd5e1" font-size="10.4">"@castle also add AVGO" lands;</text>
+        <text x="282" y="100" fill="#cbd5e1" font-size="10.4">latest_rev becomes 2 at once</text>
+
+        <rect x="534" y="48" width="248" height="62" rx="7" fill="#2c171b" stroke="#f85149"/>
+        <text x="546" y="68" fill="#ff9d98" font-size="11.8" font-weight="700">3. Stale rev 1 Fenced</text>
+        <text x="546" y="85" fill="#cbd5e1" font-size="10.4">Exit gate sees rev 1 != rev 2;</text>
+        <text x="546" y="100" fill="#cbd5e1" font-size="10.4">drops draft (chat_seq untouched)</text>
+
+        <rect x="814" y="48" width="278" height="62" rx="7" fill="#13261f" stroke="#3fb950"/>
+        <text x="826" y="68" fill="#3fb950" font-size="11.8" font-weight="700">4. Fetch Delta &amp; Commit rev 2</text>
+        <text x="826" y="85" fill="#cbd5e1" font-size="10.4">Keeps NVDA + AMD, pulls AVGO</text>
+        <text x="826" y="100" fill="#cbd5e1" font-size="10.4">only, posts 1 combined reply</text>
+
+        <line x1="238" y1="79" x2="268" y2="79" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#m-blue)"/>
+        <line x1="502" y1="79" x2="532" y2="79" stroke="#d29922" stroke-width="1.6" marker-end="url(#m-amber)"/>
+        <line x1="782" y1="79" x2="812" y2="79" stroke="#3fb950" stroke-width="1.6" marker-end="url(#m-green)"/>
+
+        <!-- Track B: PIVOT -->
+        <rect x="12" y="142" width="1096" height="118" rx="9" fill="#171324" stroke="#3d2d5c"/>
+        <text x="26" y="164" fill="#bc8cff" font-size="11.8" font-weight="700">B. PIVOT AMEND ("@castle scratch NVDA, check TSLA"): aborts wait without breaking shared fetches</text>
+
+        <rect x="26" y="178" width="224" height="62" rx="7" fill="#201934" stroke="#bc8cff"/>
+        <text x="38" y="198" fill="#e6edf3" font-size="11.8" font-weight="700">1. Coalesced NVDA Fetch</text>
+        <text x="38" y="215" fill="#9fb0c7" font-size="10.4">Alice and Bob share 1 live</text>
+        <text x="38" y="230" fill="#9fb0c7" font-size="10.4">Massive API task via shield</text>
+
+        <rect x="282" y="178" width="248" height="62" rx="7" fill="#2c171b" stroke="#f85149"/>
+        <text x="294" y="198" fill="#ff9d98" font-size="11.8" font-weight="700">2. Alice Pivots to TSLA</text>
+        <text x="294" y="215" fill="#cbd5e1" font-size="10.4">pivot_event cancels only Alice's</text>
+        <text x="294" y="230" fill="#cbd5e1" font-size="10.4">shielded wrapper right away</text>
+
+        <rect x="562" y="178" width="248" height="62" rx="7" fill="#13261f" stroke="#3fb950"/>
+        <text x="574" y="198" fill="#3fb950" font-size="11.8" font-weight="700">3. Bob Finishes Cleanly</text>
+        <text x="574" y="215" fill="#cbd5e1" font-size="10.4">Underlying NVDA fetch completes</text>
+        <text x="574" y="230" fill="#cbd5e1" font-size="10.4">for Bob and populates cache</text>
+
+        <rect x="842" y="178" width="250" height="62" rx="7" fill="#201934" stroke="#bc8cff"/>
+        <text x="854" y="198" fill="#bc8cff" font-size="11.8" font-weight="700">4. Alice Restarts on TSLA</text>
+        <text x="854" y="215" fill="#cbd5e1" font-size="10.4">Wipes NVDA history, resets 6-turn</text>
+        <text x="854" y="230" fill="#cbd5e1" font-size="10.4">budget, commits TSLA (rev 2)</text>
+
+        <line x1="250" y1="209" x2="280" y2="209" stroke="#f85149" stroke-width="1.6" marker-end="url(#m-red)"/>
+        <line x1="530" y1="209" x2="560" y2="209" stroke="#3fb950" stroke-width="1.6" marker-end="url(#m-green)"/>
+        <line x1="810" y1="209" x2="840" y2="209" stroke="#bc8cff" stroke-width="1.6" marker-end="url(#m-purple)"/>
+      </svg>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Pattern</th>
+            <th>Worker / Cache Mechanism</th>
+            <th>Guardrail &amp; Edge Case</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Additive Amend</strong> (<code>AMEND_TASK</code>)</td>
+            <td>Bumps <code>rev</code> synchronously; drains queue between turns, keeps fetched tools, pulls delta only.</td>
+            <td>Target completed ms earlier? Automatically reopens as a warm extension instead of cold-starting.</td>
+          </tr>
+          <tr>
+            <td><strong>Pivot Amend</strong> (<code>AMEND_TASK</code>)</td>
+            <td>Bumps <code>rev</code> + sets <code>pivot_event</code> to abort active LLM/tool wait; wipes context &amp; resets <code>6</code>-turn cap.</td>
+            <td><strong>Owner-only:</strong> non-owner pivot leaves owner's task untouched and spawns a separate task.</td>
+          </tr>
+          <tr>
+            <td><strong>Warm Follow-Up</strong> (<code>EXTEND_TASK</code>)</td>
+            <td>Wakes <code>COMPLETED</code> worker within <code>300s</code> at <code>rev + 1</code> with prior tool results intact.</td>
+            <td>Target still running? Spawns a parallel worker ordered behind the parent via <code>depends_on</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Single-Flight Cache</strong> (<code>asyncio.shield</code>)</td>
+            <td>Coalesces identical in-flight calls and caches up to <code>512</code> entries for a uniform <code>1m</code> (<code>60s</code>) market TTL.</td>
+            <td>Shielded waiters isolate mid-fetch cancels so one user pivoting or cancelling never breaks peer tasks.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 4. Three-Stage Exit Gate -->
+  <section class="section" id="sec-4">
+    <div class="sec-head">
+      <h2 class="sec-title"><span class="sec-num">4</span> Three-Stage Exit Gate: Fast Overtaking, Zero Stale Replies</h2>
+      <span class="sec-sub">How workers commit out-of-order without slot deadlocks or race-window leaks</span>
+    </div>
+    <div class="pipeline-3">
+      <div class="card">
+        <div class="card-top"><h3>Stage 1 · Free Slots Before Wait</h3><span class="badge b-purple">No Deadlocks</span></div>
+        <ul>
+          <li>Releases room (<code>4</code>) and global (<code>16</code>) semaphores <strong>before</strong> awaiting <code>depends_on</code> (<code>30s</code> cap).</li>
+          <li>Waiting follow-ups can never starve the parent tasks they depend on.</li>
+        </ul>
+      </div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="card">
+        <div class="card-top"><h3>Stage 2 · Atomic Revision Fence</h3><span class="badge b-amber">0 Stale Leaks</span></div>
+        <ul>
+          <li>Under per-room egress lock, checks not cancelled and <code>draft_rev == latest_rev</code>.</li>
+          <li>Drops outdated drafts cleanly; commits valid replies with <code>chat_seq</code>, <code>reply_to</code> &amp; <code>@user</code>.</li>
+        </ul>
+      </div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="card">
+        <div class="card-top"><h3>Stage 3 · Post-Commit Recheck</h3><span class="badge b-green">No Lost Edits</span></div>
+        <ul>
+          <li>Re-checks amendment queue &amp; <code>latest_rev</code> right after commit before marking <code>COMPLETED</code>.</li>
+          <li>If an edit slipped in at the last millisecond, immediately loops into <code>rev + 1</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Verification, Benchmark & Live Demo -->
+  <section class="section" id="sec-5">
+    <div class="sec-head">
+      <h2 class="sec-title"><span class="sec-num">5</span> Verification, Burst Benchmark &amp; Live Demo</h2>
+      <span class="sec-sub">Barrier-gated race tests (zero flaky sleeps), live Haiku router eval, and interactive workspace</span>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-top"><h3>Deterministic Race Suite</h3><span class="badge b-blue">78 Offline Tests · 11 Files</span></div>
+        <ul>
+          <li>Explicit <code>asyncio.Event</code> pause/resume barriers freeze workers mid-fetch or mid-commit.</li>
+          <li>Proves stale <code>rev 1</code> fencing, <code>asyncio.shield</code> cancel isolation, 1-slot <code>depends_on</code> safety, owner guards, and <code>60s</code> GC bounds.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-top"><h3>Live Haiku Router Eval</h3><span class="badge b-purple">24 Labeled Cases · 10 Categories</span></div>
+        <p>Tests live <code>claude-haiku-5-5</code> on <code>reply_to</code> disambiguation, false-alarm mentions (<code>"@castle nvm"</code>), multi-intent splits, and prompt-injection resistance:</p>
+        <div class="pill-row">
+          <span class="pill">NEW (3)</span>
+          <span class="pill">IGNORE (4)</span>
+          <span class="pill">DIRECT (2)</span>
+          <span class="pill">ADDITIVE (3)</span>
+          <span class="pill">PIVOT (2)</span>
+          <span class="pill">EXTEND (4)</span>
+          <span class="pill">CANCEL (2)</span>
+          <span class="pill">ADVERSARIAL (2)</span>
+          <span class="pill">MULTI_INTENT (1)</span>
+          <span class="pill">DISAMBIG (1)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top"><h3>Reproducible Harnesses</h3><span class="badge b-teal">Mock &amp; Live APIs</span></div>
+        <ul>
+          <li><code>api/server.py</code>: Split-screen chat, live Gantt swimlanes, <code>@castle</code> pill &amp; <code>GET /analytics</code>.</li>
+          <li><code>scripts/live_smoke.py</code>: End-to-end Claude + Massive out-of-order &amp; banter smoke run.</li>
+          <li><code>benchmarks/run_benchmark.py</code>: 12-message burst comparison (deterministic or <code>--live</code>).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-top"><h3>12-Message Mixed Burst (<code>run_benchmark.py</code>)</h3><span class="badge b-green">Serial FIFO vs. Concurrent</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric (Deterministic 12-Msg Burst)</th>
+                <th>Serial FIFO</th>
+                <th>Concurrent</th>
+                <th>Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Fast-Query p50 Latency</strong></td>
+                <td>4,069 ms</td>
+                <td>426 ms</td>
+                <td class="delta-good">9.5x faster</td>
+              </tr>
+              <tr>
+                <td><strong>Total Burst Makespan</strong></td>
+                <td>8,131 ms</td>
+                <td>1,001 ms</td>
+                <td class="delta-good">8.1x faster</td>
+              </tr>
+              <tr>
+                <td><strong>Router LLM Calls</strong></td>
+                <td>12</td>
+                <td>10</td>
+                <td class="delta-good">2 banter gated</td>
+              </tr>
+              <tr>
+                <td><strong>Upstream Market Calls</strong></td>
+                <td>21</td>
+                <td>12</td>
+                <td class="delta-good">-43% (coalesced)</td>
+              </tr>
+              <tr>
+                <td><strong>Stale rev 1 Answers Leaked</strong></td>
+                <td>2</td>
+                <td>0</td>
+                <td class="delta-good">0 leaked</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top"><h3>Live Demo Flow (<code>http://localhost:8000</code>)</h3><span class="badge b-amber">4 Interactive Scenarios</span></div>
+        <div class="demo-steps">
+          <div class="demo-step">
+            <span class="demo-btn-tag">1. Noise + Out-of-Order</span>
+            <span>Unmentioned banter skips at 0 LLM cost; quick live quote posts <code>seq #1</code> ahead of deep dive <code>seq #2</code>.</span>
+          </div>
+          <div class="demo-step">
+            <span class="demo-btn-tag">2. Pivot Race &amp; +Add</span>
+            <span>Mid-flight <code>PIVOT</code> aborts superseded wait cleanly; <code>+Add</code> keeps fetched tools &amp; pulls delta.</span>
+          </div>
+          <div class="demo-step">
+            <span class="demo-btn-tag">3. Shared Ticker Coalesce</span>
+            <span>3 teammates ask overlapping ticker questions <code>90ms</code> apart → 1 upstream call + shielded waiters.</span>
+          </div>
+          <div class="demo-step">
+            <span class="demo-btn-tag">4. Extend &amp; Spoof Cancel</span>
+            <span><code>Reply / Extend</code> wakes <code>300s</code> warm worker at <code>rev 2</code>; cross-user cancel is rejected.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Scope Trade-Offs & Production Evolution -->
+  <section class="section" id="sec-6">
+    <div class="sec-head">
+      <h2 class="sec-title"><span class="sec-num">6</span> Deliberate Trade-Offs &amp; Production Path</h2>
+      <span class="sec-sub">Prototype scope choices and how they scale in production</span>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-top"><h3>In-Memory Bounds &amp; Fixed <code>N=12</code> Window</h3><span class="badge b-amber">State &amp; Context</span></div>
+        <div class="kv-line"><strong>Trade-Off:</strong> Single-node memory (<code>N=12</code> chat window + <code>20</code> <code>TaskHandle</code>s/room) keeps routing fast without external infra, but resets on restart and drops unthreaded context past 12 rapid messages.</div>
+        <div class="kv-line"><strong>Next Step:</strong> Room-partitioned workers over Redis/Postgres, atomic Redis revision fences, and a hybrid time + count window with parent lookup on <code>reply_to</code>.</div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>Explicit <code>@castle</code> Gate &amp; Per-Room Route Lock</h3><span class="badge b-blue">Ingress &amp; Pacing</span></div>
+        <div class="kv-line"><strong>Trade-Off:</strong> Requiring <code>@castle</code> cuts chatter cost to <code>0</code> (skipping untagged thread replies), while a per-room lock keeps <code>TaskHandle</code>s consistent (serializing Haiku calls during simultaneous <code>@castle</code> spikes) after a fixed <code>500ms</code> debounce.</div>
+        <div class="kv-line"><strong>Next Step:</strong> Thread-reply auto-wake, adaptive per-sender debounce learned from typing cadence, and optimistic per-sender routing for independent asks.</div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h3>Uniform <code>1m</code> Market Cache TTL</h3><span class="badge b-green">Market Caching</span></div>
+        <div class="kv-line"><strong>Trade-Off:</strong> A flat <code>1m</code> (<code>60s</code>) TTL across live quotes, daily bars, news, and company details keeps caching simple and predictable without per-endpoint tuning, even when markets close or metadata is static.</div>
+        <div class="kv-line"><strong>Next Step:</strong> Market-hours-aware TTLs (shorter <code>5s</code> to <code>15s</code> windows for live intraday quotes during market hours, longer TTLs after the close/weekends, and <code>24h</code> for static company profiles).</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  const sections = Array.from(document.querySelectorAll(".section"));
+  const navPills = Array.from(document.querySelectorAll(".nav-pill"));
+  let slideMode = false;
+  let currentSlide = 0;
+
+  function renderSlideState() {
+    document.body.classList.toggle("slide-mode", slideMode);
+    const btn = document.getElementById("slideModeBtn");
+    btn.textContent = slideMode ? "Scroll View (Esc)" : "Slide Mode (S)";
+    document.getElementById("slideCounter").textContent = `${currentSlide + 1} / ${sections.length}`;
+
+    sections.forEach((sec, idx) => {
+      sec.classList.toggle("active-slide", slideMode && idx === currentSlide);
+    });
+    navPills.forEach((pill, idx) => {
+      pill.classList.toggle("active", slideMode && idx === currentSlide);
+    });
+  }
+
+  function toggleSlideMode(force) {
+    slideMode = typeof force === "boolean" ? force : !slideMode;
+    renderSlideState();
+    if (slideMode) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else if (sections[currentSlide]) {
+      sections[currentSlide].scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function stepSlide(delta) {
+    if (!slideMode) toggleSlideMode(true);
+    currentSlide = Math.max(0, Math.min(sections.length - 1, currentSlide + delta));
+    renderSlideState();
+  }
+
+  function handleNavClick(event, idx) {
+    currentSlide = idx;
+    if (slideMode) {
+      event.preventDefault();
+      renderSlideState();
+    }
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey)) {
+      return;
+    }
+    if (e.key === "s" || e.key === "S") {
+      e.preventDefault();
+      toggleSlideMode();
+    } else if (e.key === "Escape" && slideMode) {
+      e.preventDefault();
+      toggleSlideMode(false);
+    } else if (slideMode && (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ")) {
+      e.preventDefault();
+      stepSlide(1);
+    } else if (slideMode && (e.key === "ArrowLeft" || e.key === "PageUp")) {
+      e.preventDefault();
+      stepSlide(-1);
+    } else if (e.key >= "1" && e.key <= String(sections.length)) {
+      currentSlide = Number(e.key) - 1;
+      if (slideMode) {
+        e.preventDefault();
+        renderSlideState();
+      }
+    }
+  });
+</script>
+</body>
+</html>

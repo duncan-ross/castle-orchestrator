@@ -257,17 +257,21 @@ class FakeMarketDataClient:
             "primary_exchange": "XNAS",
         }
 
-    async def get_prev_close(self, ticker: str) -> dict[str, Any]:
-        symbol = await self._simulate("get_prev_close", ticker)
+    async def get_live_quote(self, ticker: str) -> dict[str, Any]:
+        symbol = await self._simulate("get_live_quote", ticker)
         fx = self._fixtures.get(symbol, {})
-        close = fx.get("close", 100.0)
+        price = fx.get("close", 100.0)
+        prev_close = round(price * 0.99, 2)
         return {
             "ticker": symbol,
-            "close": close,
-            "open": round(close * 0.99, 2),
-            "high": round(close * 1.02, 2),
-            "low": round(close * 0.98, 2),
-            "volume": 45_000_000,
+            "price": price,
+            "todays_change": round(price - prev_close, 2),
+            "todays_change_pct": 1.01,
+            "day_open": prev_close,
+            "day_high": round(price * 1.02, 2),
+            "day_low": round(price * 0.98, 2),
+            "day_volume": 45_000_000,
+            "prev_close": prev_close,
         }
 
     async def get_daily_bars(self, ticker: str, days: int = 30) -> dict[str, Any]:
@@ -548,7 +552,7 @@ def build_demo_mock_llm(
                 tool_calls=[
                     ToolCall(
                         id=f"tc_demo_{sym}_{len(messages)}",
-                        name="get_prev_close",
+                        name="get_live_quote",
                         arguments={"ticker": sym},
                     )
                     for sym in missing
@@ -559,7 +563,7 @@ def build_demo_mock_llm(
             )
 
         parts = [
-            f"{sym}: prev close ${data.get('close', 'N/A')}"
+            f"{sym}: live quote ${data.get('price', 'N/A')}"
             for sym, data in fetched_results.items()
             if sym in needed
         ]

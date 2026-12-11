@@ -68,13 +68,13 @@ async def test_non_hol_concurrent_execution_across_users_and_banter_ignored() ->
             ticker = "NVDA" if "NVDA" in text else "AAPL"
             return LLMTurnResponse(
                 tool_calls=[
-                    ToolCall(id=f"tc_{ticker}", name="get_prev_close", arguments={"ticker": ticker})
+                    ToolCall(id=f"tc_{ticker}", name="get_live_quote", arguments={"ticker": ticker})
                 ],
                 stop_reason="tool_use",
             )
         tool_payload = json.loads(messages[-1]["content"][0]["content"])
         return LLMTurnResponse(
-            text=f"{tool_payload['ticker']} closed at ${tool_payload['close']}"
+            text=f"{tool_payload['ticker']} closed at ${tool_payload['price']}"
         )
 
     nvda_entered = asyncio.Event()
@@ -178,9 +178,9 @@ async def test_additive_mid_flight_amendment_preserves_prior_tools_and_fences_st
         _sys: str, messages: list[dict[str, Any]], _tools: list[ToolSpec]
     ) -> LLMTurnResponse:
         joined = json.dumps(messages)
-        if "get_prev_close" not in joined and len(messages) == 1:
+        if "get_live_quote" not in joined and len(messages) == 1:
             return LLMTurnResponse(
-                tool_calls=[ToolCall(id="tc_nvda", name="get_prev_close", arguments={"ticker": "NVDA"})],
+                tool_calls=[ToolCall(id="tc_nvda", name="get_live_quote", arguments={"ticker": "NVDA"})],
                 stop_reason="tool_use",
             )
         # First tool call returned NVDA; now wait briefly so test can inject additive amendment
@@ -193,7 +193,7 @@ async def test_additive_mid_flight_amendment_preserves_prior_tools_and_fences_st
         # Once AMD amendment is in context, check if AMD has already been fetched.
         if "138.4" not in joined:
             return LLMTurnResponse(
-                tool_calls=[ToolCall(id="tc_amd", name="get_prev_close", arguments={"ticker": "AMD"})],
+                tool_calls=[ToolCall(id="tc_amd", name="get_live_quote", arguments={"ticker": "AMD"})],
                 stop_reason="tool_use",
             )
 
@@ -234,8 +234,8 @@ async def test_additive_mid_flight_amendment_preserves_prior_tools_and_fences_st
         assert outbound[0].revision == 2
         assert "NVDA $151.72 vs AMD $138.4" in outbound[0].text
         # Delta-preserving: NVDA was fetched ONCE (never re-fetched after amendment).
-        assert market.call_counts["get_prev_close:NVDA"] == 1
-        assert market.call_counts["get_prev_close:AMD"] == 1
+        assert market.call_counts["get_live_quote:NVDA"] == 1
+        assert market.call_counts["get_live_quote:AMD"] == 1
     finally:
         await orch.shutdown()
 
@@ -284,12 +284,12 @@ async def test_pivot_mid_flight_aborts_superseded_tools_and_switches_cleanly() -
         if "TSLA" in joined:
             if "342.1" not in joined:
                 return LLMTurnResponse(
-                    tool_calls=[ToolCall(id="tc_tsla", name="get_prev_close", arguments={"ticker": "TSLA"})],
+                    tool_calls=[ToolCall(id="tc_tsla", name="get_live_quote", arguments={"ticker": "TSLA"})],
                     stop_reason="tool_use",
                 )
             return LLMTurnResponse(text="TSLA close is $342.1")
         return LLMTurnResponse(
-            tool_calls=[ToolCall(id="tc_nvda", name="get_prev_close", arguments={"ticker": "NVDA"})],
+            tool_calls=[ToolCall(id="tc_nvda", name="get_live_quote", arguments={"ticker": "NVDA"})],
             stop_reason="tool_use",
         )
 
@@ -367,7 +367,7 @@ async def test_cancel_mid_flight_produces_zero_outbound_messages() -> None:
         _sys: str, _messages: list[dict[str, Any]], _tools: list[ToolSpec]
     ) -> LLMTurnResponse:
         return LLMTurnResponse(
-            tool_calls=[ToolCall(id="tc1", name="get_prev_close", arguments={"ticker": "NVDA"})],
+            tool_calls=[ToolCall(id="tc1", name="get_live_quote", arguments={"ticker": "NVDA"})],
             stop_reason="tool_use",
         )
 
@@ -449,7 +449,7 @@ async def test_peer_context_query_shares_warm_worker_findings() -> None:
         # Alice's worker fetches NVDA once.
         if "151.72" not in joined:
             return LLMTurnResponse(
-                tool_calls=[ToolCall(id="tc_nvda", name="get_prev_close", arguments={"ticker": "NVDA"})],
+                tool_calls=[ToolCall(id="tc_nvda", name="get_live_quote", arguments={"ticker": "NVDA"})],
                 stop_reason="tool_use",
             )
         return LLMTurnResponse(text=f"Alice report ({first}): NVDA $151.72")
@@ -487,7 +487,7 @@ async def test_peer_context_query_shares_warm_worker_findings() -> None:
         outbound = orch.get_chat_outbound("c1")
         assert len(outbound) == 2
         assert "Confirmed via warm peer" in outbound[1].text
-        assert market.call_counts["get_prev_close:NVDA"] == 1
+        assert market.call_counts["get_live_quote:NVDA"] == 1
         assert len(llm.peer_calls) == 1
     finally:
         await orch.shutdown()
@@ -569,14 +569,14 @@ async def test_noisy_neighbor_chat_cannot_starve_global_pool() -> None:
             ticker = str(messages[0]["content"]).strip().upper()
             return LLMTurnResponse(
                 tool_calls=[
-                    ToolCall(id=f"tc_{ticker}", name="get_prev_close", arguments={"ticker": ticker})
+                    ToolCall(id=f"tc_{ticker}", name="get_live_quote", arguments={"ticker": ticker})
                 ],
                 stop_reason="tool_use",
             )
         payload = json.loads(messages[-1]["content"][0]["content"])
         if payload["ticker"] == "AAPL":
             quiet_done.set()
-        return LLMTurnResponse(text=f"{payload['ticker']} ${payload['close']}")
+        return LLMTurnResponse(text=f"{payload['ticker']} ${payload['price']}")
 
     settings = OrchestratorSettings(
         debounce_ms=0,
@@ -854,9 +854,9 @@ async def test_amend_and_extend_ignore_cancelled_and_failed_workers() -> None:
         _sys: str, messages: list[dict[str, Any]], _tools: list[ToolSpec]
     ) -> LLMTurnResponse:
         prompt = str(messages[0]["content"])
-        if "NVDA" in prompt and "prev_close" not in json.dumps(messages):
+        if "NVDA" in prompt and "live_quote" not in json.dumps(messages):
             return LLMTurnResponse(
-                tool_calls=[ToolCall(id="tc_nvda", name="get_prev_close", arguments={"ticker": "NVDA"})],
+                tool_calls=[ToolCall(id="tc_nvda", name="get_live_quote", arguments={"ticker": "NVDA"})],
                 stop_reason="tool_use",
             )
         return LLMTurnResponse(text=f"Answer: {prompt}")

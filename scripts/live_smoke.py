@@ -66,7 +66,7 @@ async def main() -> int:
                     chat_id="live_smoke",
                     sender_id="u_bob",
                     sender_name="Bob",
-                    text="@castle What did AAPL close at yesterday?",
+                    text="@castle What is AAPL trading at right now?",
                 )
             ),
         )

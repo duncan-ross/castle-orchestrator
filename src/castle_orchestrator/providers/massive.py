@@ -112,22 +112,62 @@ class MassiveMarketDataClient:
             "sic_description": res.get("sic_description"),
         }
 
-    async def get_prev_close(self, ticker: str) -> dict[str, Any]:
+    async def get_live_quote(self, ticker: str) -> dict[str, Any]:
         symbol = _normalize_ticker(ticker)
-        data = await self._get(f"/v2/aggs/ticker/{symbol}/prev", params={"adjusted": "true"})
-        results = data.get("results") or []
-        if not results:
-            raise LookupError(f"No previous close bar returned for {symbol}")
-        bar = results[0]
+        data = await self._get(f"/v2/snapshot/locale/us/markets/stocks/tickers/{symbol}")
+        snap = data.get("ticker") or {}
+        if not snap:
+            raise LookupError(f"No live quote snapshot returned for {symbol}")
+        last_trade = snap.get("lastTrade") or {}
+        last_quote = snap.get("lastQuote") or {}
+        day = snap.get("day") or {}
+        prev_day = snap.get("prevDay") or {}
+
+        trade_p = float(last_trade.get("p") or 0)
+        day_c = float(day.get("c") or 0)
+        day_v = float(day.get("v") or 0)
+        prev_c = float(prev_day.get("c") or 0)
+
+        has_live_session = trade_p > 0 or day_c > 0 or day_v > 0
+        if not has_live_session and prev_c <= 0:
+            raise LookupError(f"No live quote snapshot returned for {symbol}")
+
+        if has_live_session:
+            price = trade_p if trade_p > 0 else day_c
+            bar = day
+            change = snap.get("todaysChange")
+            change_pct = snap.get("todaysChangePerc")
+            bid = last_quote.get("p") or None
+            ask = last_quote.get("P") or None
+            updated = snap.get("updated") or None
+            session_state = "live"
+        else:
+            # Overnight (after Massive's 8:30 PM ET reset) day/lastTrade are zeroed and
+            # the completed session sits in prevDay.
+            price = prev_c
+            bar = prev_day
+            change = None
+            change_pct = None
+            bid = None
+            ask = None
+            updated = None
+            session_state = "closed_last_session"
+
         return {
-            "ticker": symbol,
-            "open": bar.get("o"),
-            "high": bar.get("h"),
-            "low": bar.get("l"),
-            "close": bar.get("c"),
-            "vwap": bar.get("vw"),
-            "volume": bar.get("v"),
-            "timestamp_ms": bar.get("t"),
+            "ticker": snap.get("ticker", symbol),
+            "market_session": session_state,
+            "price": price,
+            "todays_change": round(float(change), 4) if change is not None else None,
+            "todays_change_pct": round(float(change_pct), 2) if change_pct is not None else None,
+            "bid": bid,
+            "ask": ask,
+            "day_open": bar.get("o"),
+            "day_high": bar.get("h"),
+            "day_low": bar.get("l"),
+            "day_vwap": bar.get("vw"),
+            "day_volume": bar.get("v"),
+            "prev_close": prev_c if prev_c > 0 else None,
+            "updated_ns": updated,
         }
 
     async def get_daily_bars(self, ticker: str, days: int = 30) -> dict[str, Any]:

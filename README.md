@@ -24,7 +24,7 @@ cp .env.example .env
 .venv/bin/pytest -v
 ```
 
-Runs 77 deterministic tests across 11 modules using scripted LLM and market-data mocks with explicit `asyncio.Event` pause gates.
+Runs 78 deterministic tests across 11 modules using scripted LLM and market-data mocks with explicit `asyncio.Event` pause gates.
 
 ### 3. Launch the Web UI (`http://localhost:8000`)
 
@@ -78,6 +78,8 @@ Environment variables loaded via `OrchestratorSettings` (`src/castle_orchestrato
 ```text
 castle-orchestrator/
 ├── README.md                              # Setup, usage, configuration, and repo layout
+├── docs/
+│   └── walkthrough.html                   # Interactive architecture & concurrency walkthrough deck
 ├── pyproject.toml                         # Package metadata & dependencies (Python >=3.12)
 ├── .env.example                           # Environment variable template
 ├── src/castle_orchestrator/
@@ -102,7 +104,7 @@ castle-orchestrator/
 │   └── api/
 │       ├── server.py                      # FastAPI + WebSocket server, optional auth & rate limiting
 │       └── static/index.html              # Single-file group chat, swimlanes & analytics UI
-├── tests/                                 # 77 deterministic offline tests across 11 modules
+├── tests/                                 # 78 deterministic offline tests across 11 modules
 ├── evals/
 │   └── router_eval.py                     # 24-case live router evaluation
 ├── scripts/

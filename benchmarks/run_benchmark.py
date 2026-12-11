@@ -33,13 +33,13 @@ from castle_orchestrator.providers.mock import FakeMarketDataClient, ScriptedLLM
 _ROUTE_LATENCY_S = 0.06
 _WORKER_STEP_LATENCY_S = 0.18
 _MARKET_DELAYS = {
-    "get_prev_close:NVDA": 0.14,
-    "get_prev_close:AMD": 0.14,
-    "get_prev_close:AVGO": 0.14,
-    "get_prev_close:AAPL": 0.14,
-    "get_prev_close:TSLA": 0.14,
-    "get_prev_close:MSFT": 0.14,
-    "get_prev_close:GOOG": 0.14,
+    "get_live_quote:NVDA": 0.14,
+    "get_live_quote:AMD": 0.14,
+    "get_live_quote:AVGO": 0.14,
+    "get_live_quote:AAPL": 0.14,
+    "get_live_quote:TSLA": 0.14,
+    "get_live_quote:MSFT": 0.14,
+    "get_live_quote:GOOG": 0.14,
     "get_daily_bars:NVDA:30": 0.24,
     "get_daily_bars:AMD:30": 0.24,
     "get_daily_bars:AVGO:30": 0.24,
@@ -269,20 +269,20 @@ def _make_mock_llm(*, is_serial: bool = False) -> ScriptedLLMClient:
             for sym in ("NVDA", "AMD", "AVGO"):
                 if f'"ticker": "{sym}"' not in joined.lower() and sym not in _fetched_tickers(messages):
                     wanted_calls.append(
-                        ToolCall(id=f"c_{sym}", name="get_prev_close", arguments={"ticker": sym})
+                        ToolCall(id=f"c_{sym}", name="get_live_quote", arguments={"ticker": sym})
                     )
                     wanted_calls.append(
                         ToolCall(id=f"b_{sym}", name="get_daily_bars", arguments={"ticker": sym, "days": 30})
                     )
             if "also add msft" in joined.lower() and "MSFT" not in _fetched_tickers(messages):
-                wanted_calls.append(ToolCall(id="c_MSFT", name="get_prev_close", arguments={"ticker": "MSFT"}))
+                wanted_calls.append(ToolCall(id="c_MSFT", name="get_live_quote", arguments={"ticker": "MSFT"}))
                 wanted_calls.append(
                     ToolCall(id="b_MSFT", name="get_daily_bars", arguments={"ticker": "MSFT", "days": 30})
                 )
         elif "msft and goog" in first:
             for sym in ("MSFT", "GOOG"):
                 if sym not in _fetched_tickers(messages):
-                    wanted_calls.append(ToolCall(id=f"c_{sym}", name="get_prev_close", arguments={"ticker": sym}))
+                    wanted_calls.append(ToolCall(id=f"c_{sym}", name="get_live_quote", arguments={"ticker": sym}))
                     wanted_calls.append(
                         ToolCall(id=f"b_{sym}", name="get_daily_bars", arguments={"ticker": sym, "days": 30})
                     )
@@ -292,7 +292,7 @@ def _make_mock_llm(*, is_serial: bool = False) -> ScriptedLLMClient:
         else:
             for sym in ("AAPL", "TSLA", "NVDA", "AMD", "AVGO", "MSFT"):
                 if sym.lower() in joined.lower() and sym not in _fetched_tickers(messages):
-                    wanted_calls.append(ToolCall(id=f"c_{sym}", name="get_prev_close", arguments={"ticker": sym}))
+                    wanted_calls.append(ToolCall(id=f"c_{sym}", name="get_live_quote", arguments={"ticker": sym}))
                     break
 
         if wanted_calls:
@@ -352,8 +352,8 @@ async def run_serial_baseline(workload: list[BurstItem]) -> BenchmarkResult:
                 # Serial execution of tool calls without single-flight cache.
                 results = []
                 for tc in turn.tool_calls:
-                    if tc.name == "get_prev_close":
-                        results.append(await market.get_prev_close(tc.arguments["ticker"]))
+                    if tc.name == "get_live_quote":
+                        results.append(await market.get_live_quote(tc.arguments["ticker"]))
                     elif tc.name == "get_daily_bars":
                         results.append(
                             await market.get_daily_bars(

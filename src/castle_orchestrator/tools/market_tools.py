@@ -12,10 +12,6 @@ from castle_orchestrator.events import EventBus
 from castle_orchestrator.providers.base import MarketDataClient, ToolSpec
 from castle_orchestrator.tools.single_flight import SingleFlightCache
 
-_DETAILS_TTL_SECONDS = 86_400.0
-_PREV_CLOSE_TTL_SECONDS = 3_600.0
-_DAILY_BARS_TTL_SECONDS = 3_600.0
-_NEWS_TTL_SECONDS = 120.0
 _PEER_QUERY_TTL_SECONDS = 300.0
 
 _MIN_DAYS = 2
@@ -88,7 +84,7 @@ class ToolRegistry:
             Callable[[dict[str, Any], str, str], Awaitable[tuple[dict[str, Any], str]]],
         ] = {
             "get_ticker_details": self._handle_ticker_details,
-            "get_prev_close": self._handle_prev_close,
+            "get_live_quote": self._handle_live_quote,
             "get_daily_bars": self._handle_daily_bars,
             "get_news": self._handle_news,
             "query_peer_worker": self._handle_peer_query,
@@ -109,8 +105,8 @@ class ToolRegistry:
                 },
             ),
             ToolSpec(
-                name="get_prev_close",
-                description="Fetch previous session OHLCV, VWAP, and close price for a stock ticker.",
+                name="get_live_quote",
+                description="Fetch live stock quote, today's price move, intraday OHLCV/VWAP, and previous close for a stock ticker.",
                 input_schema={
                     "type": "object",
                     "properties": {
@@ -191,17 +187,15 @@ class ToolRegistry:
         return await self._cache.get_or_fetch(
             f"details:{ticker}",
             lambda: self._call_market_bounded(lambda: self._market.get_ticker_details(ticker)),
-            ttl_seconds=_DETAILS_TTL_SECONDS,
         )
 
-    async def _handle_prev_close(
+    async def _handle_live_quote(
         self, arguments: dict[str, Any], _chat_id: str, _requester_task_id: str
     ) -> tuple[dict[str, Any], str]:
         ticker = _require_non_empty_str(arguments, "ticker").upper()
         return await self._cache.get_or_fetch(
-            f"prev_close:{ticker}",
-            lambda: self._call_market_bounded(lambda: self._market.get_prev_close(ticker)),
-            ttl_seconds=_PREV_CLOSE_TTL_SECONDS,
+            f"live_quote:{ticker}",
+            lambda: self._call_market_bounded(lambda: self._market.get_live_quote(ticker)),
         )
 
     async def _handle_daily_bars(
@@ -216,7 +210,6 @@ class ToolRegistry:
             lambda: self._call_market_bounded(
                 lambda: self._market.get_daily_bars(ticker, days=days)
             ),
-            ttl_seconds=_DAILY_BARS_TTL_SECONDS,
         )
 
     async def _handle_news(
@@ -229,7 +222,6 @@ class ToolRegistry:
         return await self._cache.get_or_fetch(
             f"news:{ticker}:{limit}",
             lambda: self._call_market_bounded(lambda: self._market.get_news(ticker, limit=limit)),
-            ttl_seconds=_NEWS_TTL_SECONDS,
         )
 
     async def _handle_peer_query(

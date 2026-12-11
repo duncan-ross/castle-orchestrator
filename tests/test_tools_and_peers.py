@@ -31,7 +31,7 @@ async def test_tool_validation_clamping_and_failed_telemetry_on_error_returns() 
 
     # Missing ticker -> actionable error and tool_call_failed telemetry (not tool_call_completed).
     bad_res = await tools.execute(
-        "get_prev_close",
+        "get_live_quote",
         {},
         chat_id="c1",
         requester_task_id="t1",
@@ -82,7 +82,7 @@ async def test_tool_timeout_and_market_concurrency_cap() -> None:
     max_observed = 0
 
     class ConcurrencyCheckingMarket(FakeMarketDataClient):
-        async def get_prev_close(self, ticker: str) -> dict[str, Any]:
+        async def get_live_quote(self, ticker: str) -> dict[str, Any]:
             nonlocal active_calls, max_observed
             active_calls += 1
             max_observed = max(max_observed, active_calls)
@@ -91,7 +91,7 @@ async def test_tool_timeout_and_market_concurrency_cap() -> None:
                     await asyncio.sleep(1.0)
                 else:
                     await asyncio.sleep(0.03)
-                return await super().get_prev_close(ticker)
+                return await super().get_live_quote(ticker)
             finally:
                 active_calls -= 1
 
@@ -108,7 +108,7 @@ async def test_tool_timeout_and_market_concurrency_cap() -> None:
     await asyncio.gather(
         *[
             tools.execute(
-                "get_prev_close",
+                "get_live_quote",
                 {"ticker": sym},
                 chat_id="c1",
                 requester_task_id=f"t_{sym}",
@@ -121,7 +121,7 @@ async def test_tool_timeout_and_market_concurrency_cap() -> None:
 
     # Hanging market call times out cleanly and emits tool_call_failed.
     timeout_res = await tools.execute(
-        "get_prev_close",
+        "get_live_quote",
         {"ticker": "HANG"},
         chat_id="c1",
         requester_task_id="t_hang",
@@ -275,7 +275,7 @@ def test_format_peer_context_preserves_early_tool_results_and_truncates_from_fro
         {"role": "user", "content": "Compare NVDA and AMD"},
         {
             "role": "assistant",
-            "content": [{"type": "tool_use", "id": "t1", "name": "get_prev_close", "input": {"ticker": "NVDA"}}],
+            "content": [{"type": "tool_use", "id": "t1", "name": "get_live_quote", "input": {"ticker": "NVDA"}}],
         },
         {
             "role": "user",

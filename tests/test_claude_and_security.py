@@ -103,7 +103,7 @@ async def test_cross_user_cancel_and_pivot_are_rejected_by_orchestrator() -> Non
             return LLMTurnResponse(text="Bob TSLA report")
         if len(messages) == 1:
             return LLMTurnResponse(
-                tool_calls=[ToolCall(id="tc_nvda", name="get_prev_close", arguments={"ticker": "NVDA"})],
+                tool_calls=[ToolCall(id="tc_nvda", name="get_live_quote", arguments={"ticker": "NVDA"})],
                 stop_reason="tool_use",
             )
         return LLMTurnResponse(text="Alice NVDA report")

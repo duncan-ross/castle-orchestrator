@@ -830,7 +830,7 @@ function appendSystemNotice(chatId, text) {
 async function runBurstScenario() {
   const [t1, t2, t3] = pickFreshTickers(3);
   const templates = [
-    () => `@castle What is ${t1}'s latest close and 30d realized vol?`,
+    () => `@castle What is ${t1}'s live price and 30d realized vol?`,
     () => `@castle Pull headlines and 14d performance on ${t2}`,
     () => `@castle Compare ${t3} momentum vs ${t1} today`,
   ];
@@ -845,7 +845,7 @@ async function runPivotRaceScenario() {
   const opener = pickRandom(SPEAKERS);
   const asks = [
     `@castle Full rundown on ${t1}: price, 30d vol, and recent news`,
-    `@castle Check ${t1} close, return, and top catalysts`,
+    `@castle Check ${t1} live quote, return, and top catalysts`,
     `@castle Give me a quick read on ${t1} price action and headlines`,
   ];
   const pivots = [
@@ -863,7 +863,7 @@ async function runCoalesceScenario() {
   const [t1, t2] = pickFreshTickers(2);
   const speakers = shuffle(SPEAKERS).slice(0, 3);
   const prompts = [
-    `@castle ${t1} latest close + headlines?`,
+    `@castle ${t1} live quote + headlines?`,
     `@castle Check ${t1} 30d vol and 14d move`,
     `@castle Compare ${t1} vs ${t2} quickly`,
   ];
@@ -883,7 +883,7 @@ async function runChaosScenario() {
   ]);
   postMessage(s1.id, s1.name, `@castle Deep dive ${t1} vs ${t2}: price, 30d realized vol, and latest news`);
   setTimeout(() => postMessage(s2.id, s2.name, banter), 160);
-  setTimeout(() => postMessage(s3.id, s3.name, `@castle ${t2} quick close?`), 300);
+  setTimeout(() => postMessage(s3.id, s3.name, `@castle ${t2} quick quote?`), 300);
 }
 
 // --- Live Busy-Chat Traffic Generator ---
@@ -997,7 +997,7 @@ async function emitTrafficMessage() {
       `@castle Pull ${t1} headlines and 30d vol`,
       `@castle Compare ${t1} vs ${t2} today`,
       `@castle Any news driving ${t1} right now?`,
-      `@castle ${t1} latest close + 14d trend`,
+      `@castle ${t1} live quote + 14d trend`,
     ];
     await postMessage(spk.id, spk.name, pickRandom(asks));
   }
@@ -1202,9 +1202,11 @@ function renderAnalytics(d) {
   const peerTxt = peerMade > 0 ? ` + ${peerMade} peer` : "";
   const fGate = fn.mention_gate_skipped ?? sw.mention_gate_skipped ?? 0;
   const gateSubTxt = fGate > 0 ? ` · ${fGate} gated pre-LLM (excluded)` : "";
+  const filtSpawns = ls.worker_spawns_avoided_via_filter ?? 0;
+  const filtTxt = filtSpawns > 0 ? `${filtSpawns * 2} via ${filtSpawns}x2 filtered` : "0 filtered";
   document.getElementById("kpiLlmSaved").textContent = `${llmSaved} / ${llmBase} (${llmPct}%)`;
   document.getElementById("kpiLlmSub").textContent =
-    `${llmMade} made (${ls.router_calls_made ?? 0} router + ${ls.worker_calls_made ?? 0} worker${peerTxt}) · ${llmSaved} saved (${ls.router_calls_saved_via_debounce ?? 0} debounce, ${ls.worker_spawns_avoided_via_filter ?? 0} filtered, ${ls.cold_restarts_avoided_via_swarm_context ?? 0} warm/peer)${gateSubTxt}`;
+    `${llmMade} made (${ls.router_calls_made ?? 0} router + ${ls.worker_calls_made ?? 0} worker${peerTxt}) · ${llmSaved} saved (${ls.router_calls_saved_via_debounce ?? 0} debounce + ${filtTxt} + ${ls.cold_restarts_avoided_via_swarm_context ?? 0} warm/peer)${gateSubTxt}`;
 
   const pRead = tok.total_cache_read_tokens ?? 0;
   const pTotal = tok.total_prompt_tokens ?? ((tok.total_input_tokens ?? 0) + pRead + (tok.total_cache_creation_tokens ?? 0));

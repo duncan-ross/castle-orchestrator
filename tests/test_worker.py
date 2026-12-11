@@ -324,7 +324,7 @@ async def test_tool_exception_returns_is_error_tool_result_so_llm_recovers() -> 
     ) -> LLMTurnResponse:
         if len(messages) == 1:
             return LLMTurnResponse(
-                tool_calls=[ToolCall(id="tc1", name="get_prev_close", arguments={"ticker": "NVDA"})],
+                tool_calls=[ToolCall(id="tc1", name="get_live_quote", arguments={"ticker": "NVDA"})],
                 stop_reason="tool_use",
             )
         observed_tool_results.extend(messages[-1]["content"])
@@ -361,7 +361,7 @@ async def test_max_steps_and_unhandled_exception_emit_failure_reply_and_total_pi
         _sys: str, _messages: list[dict[str, Any]], _tools: list[ToolSpec]
     ) -> LLMTurnResponse:
         return LLMTurnResponse(
-            tool_calls=[ToolCall(id="tc", name="get_prev_close", arguments={"ticker": "NVDA"})],
+            tool_calls=[ToolCall(id="tc", name="get_live_quote", arguments={"ticker": "NVDA"})],
             stop_reason="tool_use",
         )
 
